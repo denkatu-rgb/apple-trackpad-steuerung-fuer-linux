@@ -1,4 +1,4 @@
-# Trackpad-Steuerung 1.0
+# Apple Trackpad Steuerung 1.0
 
 GNOME-App für Drei-Finger-Fensterziehen und Größenänderung an Fensterecken
 und -kanten. Die App stellt Zeiger- und Ziehgeschwindigkeit sowie
