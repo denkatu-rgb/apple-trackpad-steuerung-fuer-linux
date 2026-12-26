@@ -1,0 +1,9 @@
+Package: trackpad-steuerung
+Version: 1.0-1
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: Trackpad-Steuerung contributors <maintainers@example.org>
+Depends: python3, python3-gi, gir1.2-gtk-4.0, libglib2.0-bin, gnome-shell (>= 46~), gnome-shell (<< 47~)
+Description: Trackpad-Einstellungen und Drei-Finger-Fenstersteuerung
+ Eine GNOME-46-App mit Einrichtung der zugehörigen Benutzererweiterung.

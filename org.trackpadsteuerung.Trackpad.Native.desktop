@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Trackpad-Steuerung
+Comment=Trackpad und Fensterbewegungen unter GNOME einstellen
+Exec=trackpad-steuerung
+Icon=org.trackpadsteuerung.Trackpad
+Terminal=false
+Categories=Settings;HardwareSettings;

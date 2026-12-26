@@ -1,0 +1,10 @@
+{
+  "uuid": "trackpad-window-drag@codex.local",
+  "name": "Trackpad Window Drag",
+  "description": "Drei-Finger-Fensterziehen und Größenänderung mit einstellbarer Geschwindigkeit.",
+  "shell-version": [
+    "46"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.trackpad-window-drag",
+  "version": 4
+}

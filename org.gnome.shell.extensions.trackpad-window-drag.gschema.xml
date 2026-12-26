@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.trackpad-window-drag" path="/org/gnome/shell/extensions/trackpad-window-drag/">
+    <key name="drag-speed" type="d">
+      <range min="0.5" max="3.0"/>
+      <default>1.5</default>
+      <summary>Geschwindigkeit beim Fensterziehen</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,24 @@
+Trackpad-Steuerung 1.0
+======================
+
+Für Zorin OS mit GNOME Shell 46 und Wayland.
+
+Nach der Paketinstallation die App „Trackpad-Steuerung“ öffnen.
+Falls angezeigt, „GNOME-Erweiterung einrichten“ wählen. Danach abmelden
+und erneut anmelden. Die App richtet die Erweiterung im Benutzerkonto
+ein und sichert eine bereits vorhandene Fassung unter
+~/.local/share/trackpad-steuerung-backups/.
+
+Drei Finger bewegen Fenster an der Titelleiste und ändern ihre Größe
+an Ecken und Kanten. Der Ziehregler steuert beide Bewegungen.
+Die App kann Einstellungen als JSON sichern und wiederherstellen.
+
+Der normale GNOME-46-Desktop bietet keinen globalen Scrollfaktor.
+Die optionalen experimentellen Scrollregler erscheinen nur mit dem
+separaten Mutter-Schema. Sie benötigen zusätzlich den gepatchten
+Mutter 46.2 und werden durch dieses Paket nicht installiert.
+
+Zum Entfernen der Benutzererweiterung die frühere Fassung aus der
+Sicherung wiederherstellen oder die Erweiterung in GNOME deaktivieren.
+Das Entfernen des Debian-Pakets lässt die Benutzererweiterung und
+Benutzereinstellungen bestehen.
