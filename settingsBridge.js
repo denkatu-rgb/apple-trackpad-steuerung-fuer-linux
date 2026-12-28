@@ -27,6 +27,11 @@ export class SettingsBridge {
         return JSON.stringify({
             format: 'trackpad-steuerung', version: 1,
             'drag-speed': this.drag.get_double('drag-speed'),
+            'follow-window-pointer': this.drag.get_boolean('follow-window-pointer'),
+            'four-finger-enabled': this.drag.get_boolean('four-finger-enabled'),
+            'four-finger-threshold': this.drag.get_double('four-finger-threshold'),
+            'file-drag-enabled': this.drag.get_boolean('file-drag-enabled'),
+            'desktop-drag-enabled': this.drag.get_boolean('desktop-drag-enabled'),
             speed: this.pad.get_double('speed'),
             'natural-scroll': this.pad.get_boolean('natural-scroll'),
             'tap-to-click': this.pad.get_boolean('tap-to-click'),
@@ -38,8 +43,8 @@ export class SettingsBridge {
         const data = JSON.parse(payload);
         if (!data || typeof data !== 'object' || Array.isArray(data))
             throw new Error('Ungültige Einstellungen');
-        const numeric = {'drag-speed': [0.5, 3], speed: [-1, 1]};
-        const boolean = ['natural-scroll', 'tap-to-click', 'two-finger-scrolling-enabled'];
+        const numeric = {'drag-speed': [0.5, 3], speed: [-1, 1], 'four-finger-threshold': [20, 160]};
+        const boolean = ['four-finger-enabled', 'follow-window-pointer', 'file-drag-enabled', 'desktop-drag-enabled', 'natural-scroll', 'tap-to-click', 'two-finger-scrolling-enabled'];
         for (const [key, value] of Object.entries(data)) {
             if (key === 'format' && value === 'trackpad-steuerung')
                 continue;
@@ -54,10 +59,12 @@ export class SettingsBridge {
             }
         }
         for (const [key, value] of Object.entries(data)) {
-            if (key === 'drag-speed')
+            if (key === 'drag-speed' || key === 'four-finger-threshold')
                 this.drag.set_double(key, value);
             else if (key === 'speed')
                 this.pad.set_double(key, value);
+            else if (['four-finger-enabled', 'follow-window-pointer', 'file-drag-enabled', 'desktop-drag-enabled'].includes(key))
+                this.drag.set_boolean(key, value);
             else if (boolean.includes(key))
                 this.pad.set_boolean(key, value);
         }

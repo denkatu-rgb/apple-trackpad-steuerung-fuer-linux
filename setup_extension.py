@@ -5,45 +5,57 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import tempfile
 from datetime import datetime
+import sys
 from gi.repository import Gio
 
-ROOT = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
 UUID = "trackpad-window-drag@codex.local"
+VERSION = 8
+DATA = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
+STATE = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
 DEST = DATA / "gnome-shell/extensions" / UUID
+SYSTEM = Path("/usr/share/gnome-shell/extensions") / UUID
 BACKUPS = DATA / "trackpad-steuerung-backups"
+MARKER = STATE / "trackpad-steuerung" / ("initialized-" + str(VERSION))
 
 def main():
     version = subprocess.run(["gnome-shell", "--version"], capture_output=True, text=True, timeout=10)
     if version.returncode or not version.stdout.strip().startswith("GNOME Shell 46."):
-        raise SystemExit("Diese Erweiterung benötigt GNOME Shell 46.")
-    if not shutil.which("glib-compile-schemas"):
-        raise SystemExit("glib-compile-schemas fehlt.")
-    DEST.parent.mkdir(parents=True, exist_ok=True)
-    BACKUPS.mkdir(parents=True, exist_ok=True)
+        raise RuntimeError("Diese Erweiterung benötigt GNOME Shell 46.")
+    metadata = json.loads((SYSTEM / "metadata.json").read_text())
+    if metadata.get("version") != VERSION:
+        raise RuntimeError("Die Systemerweiterung wurde nicht vollständig installiert.")
     settings = Gio.Settings.new("org.gnome.shell")
     enabled = list(settings.get_strv("enabled-extensions"))
-    backup = BACKUPS / ("flatpak-bridge-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
-    with tempfile.TemporaryDirectory(dir=DEST.parent) as tmp:
-        stage = Path(tmp) / UUID
-        shutil.copytree(ROOT / "extension", stage)
-        subprocess.run(["glib-compile-schemas", "--strict", str(stage / "schemas")], check=True)
-        if DEST.exists():
-            shutil.copytree(DEST, backup)
-        try:
-            if DEST.exists(): shutil.rmtree(DEST)
-            shutil.copytree(stage, DEST)
-            if UUID not in enabled:
-                if not settings.set_strv("enabled-extensions", enabled + [UUID]):
-                    raise RuntimeError("GNOME-Aktivierung fehlgeschlagen.")
-                Gio.Settings.sync()
-        except Exception:
-            if DEST.exists(): shutil.rmtree(DEST)
-            if backup.exists(): shutil.copytree(backup, DEST)
-            raise
-    return str(backup) if backup.exists() else None
+    backup = None
+    if DEST.exists():
+        BACKUPS.mkdir(parents=True, exist_ok=True)
+        backup = BACKUPS / ("user-extension-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
+        shutil.move(str(DEST), str(backup))
+    try:
+        if UUID not in enabled:
+            if not settings.set_strv("enabled-extensions", enabled + [UUID]):
+                raise RuntimeError("GNOME-Aktivierung fehlgeschlagen.")
+            Gio.Settings.sync()
+    except Exception:
+        if backup:
+            DEST.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(backup), str(DEST))
+        raise
+    return str(backup) if backup else None
+
+def initialize():
+    if "GNOME" not in os.environ.get("XDG_CURRENT_DESKTOP", "").upper() and \
+       "ZORIN" not in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
+        return
+    if os.environ.get("XDG_SESSION_TYPE") != "wayland" or MARKER.exists():
+        return
+    main()
+    MARKER.parent.mkdir(parents=True, exist_ok=True)
+    MARKER.write_text("initialized\n")
 
 if __name__ == "__main__":
-    main()
+    if "--initialize" in sys.argv:
+        initialize()
+    else:
+        main()

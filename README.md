@@ -1,35 +1,86 @@
-# Apple Trackpad Steuerung für Linux 1.0
+# Apple Trackpad Steuerung für Linux 1.0.7 (Testversion)
 
-GNOME-App für Drei-Finger-Fensterziehen und Größenänderung an Fensterecken
-und -kanten. Die App stellt Zeiger- und Ziehgeschwindigkeit sowie
-GNOME-Trackpad-Schalter ein und kann Einstellungen sichern und laden.
+Inoffizielle GNOME-App für Zorin mit GNOME Shell 46 und Wayland.
+
+**Aktueller Stand:** kompakte App mit vier Reitern (Zeiger & Scrollen,
+Gesten, Zoom & Firefox, System & Sicherung), kleinerem Fenster und 300-ms-
+Scrollschutz für Regler. Klicken und Ziehen bleiben unmittelbar möglich.
+
+Die optionale systemweite Scrolltempo-Funktion wurde mit einem echten Magic
+Trackpad 1 unter Zorin OS 18.2 / GNOME 46 / Wayland qualitativ getestet.
+Dafür ist ein **separater, experimenteller Mutter-Patch** erforderlich;
+das normale App-Paket ersetzt keine GNOME-Systembibliotheken. Andere
+Distributionen oder Mutter-Versionen sind nicht bestätigt.
 
 ## Installation
 
-Die .deb-Datei aus dem Release für Zorin installieren. Danach
-„Trackpad-Steuerung“ öffnen und bei Bedarf „GNOME-Erweiterung einrichten“
-wählen. Anschließend abmelden und erneut anmelden.
+Das .deb öffnen und installieren. Nach einem Upgrade bei Bedarf ab- und
+wieder anmelden. Die App heißt „Apple Trackpad Steuerung für Linux“.
+Die Erweiterung wird beim GNOME-Login eingerichtet. Frühere Benutzerkopien
+werden unter ~/.local/share/trackpad-steuerung-backups/ gesichert.
 
-## Unterstützungsstand
+## Funktionen
 
-Ziel ist Zorin mit GNOME Shell 46 und Wayland. Ubuntu 24.04 mit GNOME 46
-ist ein Kandidat für weitere Tests. Andere GNOME-Versionen und KDE werden
-derzeit nicht unterstützt. Der vollständige Installationstest auf mehreren
-Distributionen steht noch aus. Ein systemweiter Scrollregler ist im normalen
-Paket nicht enthalten. Die Benutzererweiterung bleibt beim Entfernen des
-Debian-Pakets bestehen.
+- Beim Drei-Finger-Verschieben eines Fensters folgt der Zeiger dem Fenster.
+  Sein Abstand zur oberen linken Fensterecke bleibt möglichst erhalten.
+  Der Schalter „Zeiger beim Fensterziehen mitführen“ kann dies abschalten.
+- Drei Finger ziehen Fenster an Titelleisten und ändern die Größe an Kanten
+  und Ecken. Ziehgeschwindigkeit und Zeigergeschwindigkeit sind einstellbar.
+- Dateien, Ordner und Desktop-Symbole lassen sich mit drei Fingern ziehen.
+  Der Benutzer hat das Desktop-Ziehen mit 1.2 bestätigt.
+- GNOME-Tippen, Zwei-Finger-Scrollen und natürliche Scrollrichtung sind
+  einstellbar. Die Übersicht übernimmt Änderungen aus GNOME.
+- Optional kann die GNOME-Bildschirmlupe samt Faktor eingestellt werden.
+  Das Zoom-Testfeld reagiert auf geeignete Zwei-Finger-Zoomgesten. Zoom in
+  anderen Apps bleibt deren eigener Funktion überlassen.
+- Optional lässt sich das vertikale und horizontale Scrolltempo für ein
+  Firefox-Profil vorbereiten. Firefox muss geschlossen sein. Die App
+  ergänzt einen eigenen Abschnitt in user.js und sichert eine vorhandene
+  Datei vorher. Die Werte werden beim nächsten Firefox-Start übernommen.
+  Sie können auch das Mausrad beeinflussen. Die Wirkung kann je nach
+  Firefox-Version und Eingabegerät abweichen. Zum Zurücksetzen beide Werte
+  auf 100 % setzen und erneut speichern. Andere Apps bleiben unverändert.
+- Einstellungen lassen sich als JSON sichern und laden. Firefox-Profile
+  werden separat bearbeitet und sind in dieser Sicherung nicht enthalten.
+
+## Grenzen
+
+Das normale GNOME-46-Paket bietet keinen globalen Scrolltempo-Regler. Mit dem separaten experimentellen Mutter-Patch werden die zwei Regler für vertikales und horizontales Tempo verfügbar (0,02–3,00×). Dieser Faktor skaliert echte Finger-Scrollereignisse; verschiedene Programme und Browser können trotzdem unterschiedliche Ausgangsgeschwindigkeiten haben.
+Die App verändert keine bestehenden Zoomgesten in Browsern. Bildschirmzoom
+vergrößert den gesamten Bildschirm und ist eine Bedienungshilfe.
+
+[Vergleich mit Apples Gesten](APPLE-GESTEN-VERGLEICH.md)
 
 ## Bauen und prüfen
 
-Für den Paketbau werden dpkg-deb, glib-compile-schemas und die üblichen
-Unix-Werkzeuge benötigt. `sh build.sh` erzeugt das .deb unter build/.
-Für die App werden Python 3, PyGObject, GTK 4 und GNOME Shell 46 benötigt.
-TESTPLAN.md enthält die Prüfschritte für echte Trackpads.
+`sh build.sh` benötigt dpkg-deb und glib-compile-schemas. Für die App
+werden Python 3, PyGObject, GTK 4 und GNOME Shell 46 benötigt.
+`python3 test_firefox_scroll.py` prüft die Firefox-Dateiverarbeitung mit
+temporären Testprofilen. TESTPLAN.md enthält die praktischen Prüfschritte.
 
 ## Mitwirken
 
-Fehlerberichte bitte mit Distributionsversion, GNOME-Version, Sitzungstyp
-und Trackpad-Modell einreichen. Keine persönlichen Einstellungen oder
+Fehlerberichte bitte mit Distributionsversion, GNOME-Version, Sitzungstyp und
+Trackpad-Modell einreichen. Keine persönlichen Einstellungen oder
 vollständigen Logs ungefragt veröffentlichen.
 
 Der Code steht unter GPL-2.0-or-later. Lizenztext siehe LICENSE.
+
+## Vier-Finger-Swipes
+
+- Aufwärts öffnet die GNOME-Fensterübersicht.
+- Abwärts zeigt einen Fensterwähler für die aktive Anwendung auf der
+  aktuellen Arbeitsfläche. In der Übersicht schließt die Geste die Übersicht.
+- Links wechselt zur nächsten Arbeitsfläche, rechts zur vorherigen.
+- In der App lassen sich die Gesten abschalten und die Mindestbewegung
+  einstellen. Kleine Werte reagieren früher.
+
+Die Aktionen erfolgen beim Ende der Geste. Die Hardware muss Vier-Finger-
+Swipes melden. Die neue Funktion benötigt praktische Tests auf Zorin mit
+GNOME 46 und Wayland. Andere Gestenerweiterungen können sich überschneiden.
+
+## Experimenteller Scrolltest
+
+[Scroll-Experiment](SCROLL-EXPERIMENT.md) beschreibt den separaten
+Mutter-Patch und den Teststand. Die Datei Trackpad-Scrolltest.html dient
+zum Ausprobieren der Faktoren im Browser. Die normale App enthält keine gepatchte Systembibliothek. Die experimentellen Mutter-Pakete werden nicht als allgemeines Installationspaket veröffentlicht. Bitte zuerst in einer separaten VM testen und einen geprüften Wiederherstellungsweg vorsehen.

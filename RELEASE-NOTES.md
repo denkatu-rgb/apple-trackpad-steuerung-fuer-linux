@@ -1,22 +1,24 @@
-# Trackpad-Steuerung 1.0 – öffentlicher Test
+# Version 1.0.7 – Kompakte Testversion
 
-GNOME-App für Drei-Finger-Fensterziehen und Größenänderung an Fensterecken
-und -kanten. Die App bietet Regler für Zieh- und Zeigergeschwindigkeit,
-GNOME-Trackpad-Schalter sowie den Import und Export von Einstellungen.
+- Kleines Fenster (480 × 440) mit vier Reitern: Zeiger & Scrollen, Gesten, Zoom & Firefox, System & Sicherung.
+- Kompakte Regler mit Wertanzeige und Erläuterungen als Tooltips; 300-ms-Reglerschutz bleibt aktiv.
+- Systemweite Scrollfaktoren können bequem zurückgesetzt werden. Anwendungen wie Browser können unterschiedliche Ausgangsgeschwindigkeiten haben.
+- Keine gepatchte GNOME-Systembibliothek im normalen App-Paket.
 
-## Installation
+# Version 1.0.6 – Testversion
 
-Die .deb-Datei für Zorin installieren. Danach „Trackpad-Steuerung“ öffnen
-und bei Bedarf „GNOME-Erweiterung einrichten“ wählen. Anschließend
-abmelden und erneut anmelden.
+- Alle Schieberegler sind gegen unbeabsichtigtes Verstellen beim Scrollen geschützt. Klicken/Ziehen bleiben sofort; Scrollen auf einem Regler wird erst nach 300 ms ruhigem Verweilen und einer Pause vorheriger Scrollereignisse aktiv.
+- Experimenteller Mutter-Scrollfaktor: 0,02–3,00 mit 0,01 Schritten, auch beim Wiederherstellen von Sicherungen.
+- Keine gepatchte Systembibliothek im App-Paket.
 
-## Teststand
+# Apple Trackpad Steuerung für Linux 1.0.5 – Testrelease
 
-Zielplattform ist Zorin mit GNOME 46 und Wayland. Ubuntu 24.04 mit GNOME 46
-ist ein Kandidat für Tests. Andere GNOME-Versionen und KDE werden derzeit
-nicht unterstützt. Der vollständige Installations- und Praxistest auf
-mehreren Distributionen steht noch aus.
+- Vier-Finger-Swipe aufwärts öffnet die GNOME-Übersicht.
+- Abwärts öffnet den Fensterwähler der aktiven Anwendung. In der Übersicht
+  schließt abwärts die Übersicht.
+- Links und rechts wechseln zwischen benachbarten Arbeitsflächen.
+- Schalter und Empfindlichkeitsregler in der App.
+- Bisherige Drei-Finger-Gesten einschließlich Zeigermitführung bleiben erhalten.
 
-Ein systemweiter Scrollregler ist im normalen Paket nicht enthalten.
-Bitte Probleme mit Distributionsversion, GNOME-Version, Sitzungstyp und
-Trackpad-Modell im Projekt melden.
+Die Vier-Finger-Gesten sind experimentell und wurden noch nicht auf echter
+Hardware bestätigt. Aktionen erfolgen nach dem Loslassen.

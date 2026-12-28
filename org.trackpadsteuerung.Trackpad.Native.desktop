@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Trackpad-Steuerung
+Name=Apple Trackpad Steuerung für Linux
 Comment=Trackpad und Fensterbewegungen unter GNOME einstellen
 Exec=trackpad-steuerung
-Icon=org.trackpadsteuerung.Trackpad
+Icon=org.trackpadsteuerung.Trackpad.v105
 Terminal=false
 Categories=Settings;HardwareSettings;

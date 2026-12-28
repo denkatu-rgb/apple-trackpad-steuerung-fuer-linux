@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#348bea"/><stop offset="1" stop-color="#164b9c"/>
+    </linearGradient>
+    <linearGradient id="pad" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#c5e1ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="7" y="9" width="112" height="108" rx="25" fill="#102c57" opacity=".22"/>
+  <rect x="6" y="5" width="112" height="108" rx="25" fill="url(#body)"/>
+  <rect x="18" y="20" width="88" height="76" rx="13" fill="#123c7b" opacity=".45"/>
+  <rect x="18" y="18" width="88" height="75" rx="13" fill="url(#pad)"/>
+  <path d="M32 79h56" stroke="#80b2e8" stroke-width="3.5" stroke-linecap="round"/>
+  <g fill="#205dad">
+    <circle cx="40" cy="50" r="7.5"/><circle cx="61" cy="38" r="8.5"/><circle cx="82" cy="50" r="7.5"/>
+  </g>
+  <rect x="65" y="94" width="60" height="29" rx="9" fill="#102b51"/>
+  <rect x="66" y="95" width="58" height="27" rx="8" fill="#123967" stroke="#82e5ef" stroke-width="2"/>
+  <text x="95" y="113.5" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="15" fill="#ffffff">1.0.5</text>
+</svg>

@@ -1,6 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.trackpad-window-drag" path="/org/gnome/shell/extensions/trackpad-window-drag/">
+    <key name="four-finger-enabled" type="b">
+      <default>true</default>
+      <summary>Vier-Finger-Swipes aktivieren</summary>
+    </key>
+    <key name="four-finger-threshold" type="d">
+      <range min="20.0" max="160.0"/>
+      <default>48.0</default>
+      <summary>Mindestbewegung für Vier-Finger-Swipes</summary>
+    </key>
+    <key name="follow-window-pointer" type="b">
+      <default>true</default>
+      <summary>Zeiger beim Fensterziehen mitführen</summary>
+    </key>
+    <key name="desktop-drag-enabled" type="b">
+      <default>true</default>
+      <summary>Drei-Finger-Ziehen auf Zorin Desktop Icons</summary>
+    </key>
+    <key name="file-drag-enabled" type="b">
+      <default>true</default>
+      <summary>Drei-Finger-Ziehen in GNOME Dateien</summary>
+    </key>
     <key name="drag-speed" type="d">
       <range min="0.5" max="3.0"/>
       <default>1.5</default>

@@ -1,0 +1,162 @@
+diff --git a/data/meson.build b/data/meson.build
+index e97df81..c3daf6d 100644
+--- a/data/meson.build
++++ b/data/meson.build
+@@ -41,6 +41,8 @@ configure_file(
+   install_dir: schemadir
+ )
+ 
++install_data('org.gnome.mutter.trackpad-scroll.gschema.xml', install_dir: schemadir)
++
+ install_data(['mutter-schemas.convert'],
+   install_dir: datadir / 'GConf/gsettings',
+ )
+diff --git a/data/org.gnome.mutter.trackpad-scroll.gschema.xml b/data/org.gnome.mutter.trackpad-scroll.gschema.xml
+new file mode 100644
+index 0000000..a030b2e
+--- /dev/null
++++ b/data/org.gnome.mutter.trackpad-scroll.gschema.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<schemalist>
++  <schema id="org.gnome.mutter.trackpad-scroll" path="/org/gnome/mutter/trackpad-scroll/">
++    <key name="vertical-factor" type="d">
++      <range min="0.02" max="3.0"/>
++      <default>1.0</default>
++      <summary>Vertical finger scroll factor</summary>
++    </key>
++    <key name="horizontal-factor" type="d">
++      <range min="0.02" max="3.0"/>
++      <default>1.0</default>
++      <summary>Horizontal finger scroll factor</summary>
++    </key>
++  </schema>
++</schemalist>
+diff --git a/src/backends/native/meta-seat-impl.c b/src/backends/native/meta-seat-impl.c
+index eb7b308..7e0d88b 100644
+--- a/src/backends/native/meta-seat-impl.c
++++ b/src/backends/native/meta-seat-impl.c
+@@ -29,6 +29,7 @@
+ 
+ #include <errno.h>
+ #include <fcntl.h>
++#include <gio/gio.h>
+ #include <libinput.h>
+ #include <linux/input.h>
+ #include <math.h>
+@@ -68,6 +69,8 @@
+ #define BTN_STYLUS3 0x149 /* Linux 4.15 */
+ #endif
+ 
++#include "backends/native/meta-trackpad-scroll-factor.h"
++
+ struct _MetaEventSource
+ {
+   GSource source;
+@@ -103,6 +106,9 @@ static guint signals[N_SIGNALS] = { 0 };
+ typedef struct _MetaSeatImplPrivate
+ {
+   GHashTable *device_files;
++  GSettings *trackpad_scroll_settings;
++  gint trackpad_scroll_x_milli;
++  gint trackpad_scroll_y_milli;
+ } MetaSeatImplPrivate;
+ 
+ static void meta_seat_impl_initable_iface_init (GInitableIface *iface);
+@@ -1983,6 +1989,16 @@ notify_continuous_axis (MetaSeatImpl                  *seat_impl,
+         finish_flags |= CLUTTER_SCROLL_FINISHED_VERTICAL;
+     }
+ 
++  if (scroll_source == CLUTTER_SCROLL_SOURCE_FINGER)
++    {
++      MetaSeatImplPrivate *priv = meta_seat_impl_get_instance_private (seat_impl);
++
++      dx = meta_trackpad_scroll_scale (dx,
++                                       g_atomic_int_get (&priv->trackpad_scroll_x_milli));
++      dy = meta_trackpad_scroll_scale (dy,
++                                       g_atomic_int_get (&priv->trackpad_scroll_y_milli));
++    }
++
+   meta_seat_impl_notify_scroll_continuous_in_impl (seat_impl, device, time_us,
+                                                    dx, dy,
+                                                    scroll_source, finish_flags);
+@@ -3117,6 +3133,9 @@ static void
+ meta_seat_impl_finalize (GObject *object)
+ {
+   MetaSeatImpl *seat_impl = META_SEAT_IMPL (object);
++  MetaSeatImplPrivate *priv = meta_seat_impl_get_instance_private (seat_impl);
++
++  g_clear_object (&priv->trackpad_scroll_settings);
+ 
+   g_assert (!seat_impl->libinput);
+   g_assert (!seat_impl->tools);
+@@ -3376,9 +3395,50 @@ meta_seat_impl_class_init (MetaSeatImplClass *klass)
+   g_object_class_install_properties (object_class, N_PROPS, props);
+ }
+ 
++/* Settings are observed on the creating main context. The input thread
++ * only reads atomic fixed-point factors. The schema is optional so an
++ * uninstalled development build continues to use the standard speed.
++ */
++static void
++update_trackpad_scroll_factors (GSettings    *settings,
++                                const char   *key,
++                                MetaSeatImpl *seat_impl)
++{
++  MetaSeatImplPrivate *priv = meta_seat_impl_get_instance_private (seat_impl);
++  double x = g_settings_get_double (settings, "horizontal-factor");
++  double y = g_settings_get_double (settings, "vertical-factor");
++
++  (void) key;
++  g_atomic_int_set (&priv->trackpad_scroll_x_milli, (gint) (x * 1000 + 0.5));
++  g_atomic_int_set (&priv->trackpad_scroll_y_milli, (gint) (y * 1000 + 0.5));
++}
++
+ static void
+ meta_seat_impl_init (MetaSeatImpl *seat_impl)
+ {
++  MetaSeatImplPrivate *priv = meta_seat_impl_get_instance_private (seat_impl);
++  GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
++  GSettingsSchema *schema = NULL;
++
++  g_atomic_int_set (&priv->trackpad_scroll_x_milli, 1000);
++  g_atomic_int_set (&priv->trackpad_scroll_y_milli, 1000);
++  if (source)
++    schema = g_settings_schema_source_lookup (source,
++                                               "org.gnome.mutter.trackpad-scroll",
++                                               TRUE);
++  if (schema)
++    {
++      if (g_settings_schema_has_key (schema, "horizontal-factor") &&
++          g_settings_schema_has_key (schema, "vertical-factor"))
++        {
++          priv->trackpad_scroll_settings = g_settings_new_full (schema, NULL, NULL);
++          g_signal_connect (priv->trackpad_scroll_settings, "changed",
++                            G_CALLBACK (update_trackpad_scroll_factors), seat_impl);
++          update_trackpad_scroll_factors (priv->trackpad_scroll_settings, NULL, seat_impl);
++        }
++      g_settings_schema_unref (schema);
++    }
++
+   g_rw_lock_init (&seat_impl->state_lock);
+ 
+   seat_impl->repeat = TRUE;
+diff --git a/src/backends/native/meta-trackpad-scroll-factor.h b/src/backends/native/meta-trackpad-scroll-factor.h
+new file mode 100644
+index 0000000..f72e87b
+--- /dev/null
++++ b/src/backends/native/meta-trackpad-scroll-factor.h
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: LGPL-2.0-or-later */
++#ifndef META_TRACKPAD_SCROLL_FACTOR_H
++#define META_TRACKPAD_SCROLL_FACTOR_H
++
++/* Factors are stored in thousandths to permit atomic reads on the input thread. */
++static inline double
++meta_trackpad_scroll_scale (double delta,
++                            int    factor_milli)
++{
++  return delta * factor_milli / 1000.0;
++}
++
++#endif

@@ -1,24 +1,16 @@
-Trackpad-Steuerung 1.0
-======================
+Apple Trackpad Steuerung für Linux 1.0.7 (Testversion)
+====================================
 
-Für Zorin OS mit GNOME Shell 46 und Wayland.
+Zielplattform ist Zorin mit GNOME Shell 46 und Wayland. Nach Installation
+wird die Erweiterung beim nächsten GNOME-Login aktiviert. Alternativ die App
+öffnen und bei Bedarf die Einrichtung starten. Danach ab- und anmelden.
+Frühere Benutzerkopien werden vor der Umstellung gesichert.
 
-Nach der Paketinstallation die App „Trackpad-Steuerung“ öffnen.
-Falls angezeigt, „GNOME-Erweiterung einrichten“ wählen. Danach abmelden
-und erneut anmelden. Die App richtet die Erweiterung im Benutzerkonto
-ein und sichert eine bereits vorhandene Fassung unter
-~/.local/share/trackpad-steuerung-backups/.
+Das Ziehen auf dem Desktop ist experimentell und kann in der App deaktiviert
+werden. Ein globaler Scrollfaktor ist nicht enthalten.
 
-Drei Finger bewegen Fenster an der Titelleiste und ändern ihre Größe
-an Ecken und Kanten. Der Ziehregler steuert beide Bewegungen.
-Die App kann Einstellungen als JSON sichern und wiederherstellen.
+Das Entfernen des Pakets entfernt die Systemerweiterung und den Autostart.
+Benutzereinstellungen und frühere Sicherungen bleiben erhalten.
 
-Der normale GNOME-46-Desktop bietet keinen globalen Scrollfaktor.
-Die optionalen experimentellen Scrollregler erscheinen nur mit dem
-separaten Mutter-Schema. Sie benötigen zusätzlich den gepatchten
-Mutter 46.2 und werden durch dieses Paket nicht installiert.
-
-Zum Entfernen der Benutzererweiterung die frühere Fassung aus der
-Sicherung wiederherstellen oder die Erweiterung in GNOME deaktivieren.
-Das Entfernen des Debian-Pakets lässt die Benutzererweiterung und
-Benutzereinstellungen bestehen.
+Beim Fensterziehen folgt der Zeiger seiner Startposition am Fenster.
+Der Schalter in der App kann dies deaktivieren.

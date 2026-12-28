@@ -45,3 +45,18 @@ export function resizedRect(rect, horizontal, vertical, dx, dy) {
     return {x: Math.round(x), y: Math.round(y),
         width: Math.round(width), height: Math.round(height)};
 }
+
+// Keep the pointer at the same offset inside a translated window.
+export function translatedPointer(rect, offset, dx, dy) {
+    return {x: Math.round(rect.x + dx + offset.x),
+        y: Math.round(rect.y + dy + offset.y)};
+}
+
+export function swipeDirection(dx, dy, threshold) {
+    if (Math.hypot(dx, dy) < threshold)
+        return null;
+    return Math.abs(dx) > Math.abs(dy)
+        ? (dx < 0 ? 'left' : 'right')
+        : (dy < 0 ? 'up' : 'down');
+}
+

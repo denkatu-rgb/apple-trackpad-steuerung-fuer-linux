@@ -1,10 +1,10 @@
 {
   "uuid": "trackpad-window-drag@codex.local",
-  "name": "Trackpad Window Drag",
-  "description": "Drei-Finger-Fensterziehen und Größenänderung mit einstellbarer Geschwindigkeit.",
+  "name": "Apple Trackpad Steuerung für Linux",
+  "description": "Drei-Finger-Ziehen für Fenster, Dateien und Desktop-Symbole.",
   "shell-version": [
     "46"
   ],
   "settings-schema": "org.gnome.shell.extensions.trackpad-window-drag",
-  "version": 4
+  "version": 8
 }

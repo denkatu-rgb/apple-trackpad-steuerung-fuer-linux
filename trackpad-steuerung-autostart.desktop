@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Apple Trackpad Steuerung für Linux
+Exec=/usr/bin/python3 /usr/lib/trackpad-steuerung/setup_extension.py --initialize
+NoDisplay=true
+Terminal=false

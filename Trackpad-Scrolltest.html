@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackpad-Scrolltest</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b2c;color:#eaf3ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:950px;margin:auto;padding:28px 20px}h1{font-size:clamp(25px,4vw,38px);margin:0 0 5px}
+p{margin:6px 0 16px;color:#b9cce3}.panel{background:#1b2b42;border:1px solid #334964;border-radius:16px;padding:20px;margin:16px 0}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+label{display:block;font-weight:600}input[type=range]{width:100%;accent-color:#69ddeb}output{color:#8ce8f0;font-variant-numeric:tabular-nums}
+button,select{background:#284766;color:white;border:1px solid #547395;border-radius:9px;padding:9px 14px;font:inherit;cursor:pointer}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#test{height:42vh;min-height:230px;max-height:520px;overflow:auto;background:#f2f7fc;color:#17304e;border:2px solid #69ddeb;border-radius:12px;overscroll-behavior:contain;scroll-behavior:auto}
+#content{width:125%;padding:16px;display:grid;gap:10px}
+article{background:white;border:1px solid #c9d8e7;border-radius:10px;padding:15px;min-height:90px}
+article b{color:#185b9b}article span{display:block;color:#546a81}.stats{font-size:13px;color:#b9cce3;margin-top:8px;font-variant-numeric:tabular-nums}
+small{color:#b9cce3}input:disabled{opacity:.5}
+input[type=number]{width:90px;background:#102036;color:#fff;border:1px solid #547395;border-radius:7px;padding:5px;font:inherit}
+.value-row{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body><main>
+<h1>Trackpad-Scrolltest</h1>
+<p>Probiere verschiedene Scrollfaktoren mit zwei Fingern aus. Dieser Test verändert nur diese Seite.</p>
+<section class="panel">
+<div class="bar"><label for="mode">Modus</label><select id="mode"><option value="scaled">Mit eingestelltem Faktor</option><option value="native">Browser-Standard</option></select>
+<button id="middle">Mitte · 0,25×</button><button id="reset">Standard · 1,00×</button></div>
+<div class="controls">
+<div><label for="vertical">Vertikal · <output id="vy">0,25×</output></label>
+<input id="vertical" type="range" min="0" max="1000" step="1" value="500">
+<div class="value-row"><label for="vnum"><small>Faktor direkt</small></label><input id="vnum" type="number" min="0.02" max="3" step="0.01" value="0.25"></div></div>
+<div><label for="horizontal">Horizontal · <output id="hx">0,25×</output></label>
+<input id="horizontal" type="range" min="0" max="1000" step="1" value="500">
+<div class="value-row"><label for="hnum"><small>Faktor direkt</small></label><input id="hnum" type="number" min="0.02" max="3" step="0.01" value="0.25"></div></div>
+</div>
+<small>Der Bereich reicht von 0,02× bis 3,00×. In der Mitte liegt 0,25×.
+Im langsamen Bereich lässt sich besonders fein einstellen.</small>
+</section>
+<section class="panel">
+<div class="bar"><strong>Testbereich</strong><button id="top">Nach oben</button></div>
+<div id="test" tabindex="0" aria-label="Scroll-Testbereich"><div id="content"></div></div>
+<div class="stats" id="stats">Im hellen Bereich mit zwei Fingern scrollen.</div>
+</section>
+<p>Vergleiche bei gleichem Fingerweg den Browser-Standard und den Faktor.
+Der Test skaliert auch ein Mausrad. Er prüft keine systemweite Änderung und
+kann sich anders anfühlen als GNOME Dateien.</p>
+<script>
+const test=document.getElementById('test'), content=document.getElementById('content');
+const vertical=document.getElementById('vertical'), horizontal=document.getElementById('horizontal');
+const vnum=document.getElementById('vnum'), hnum=document.getElementById('hnum');
+const mode=document.getElementById('mode'), stats=document.getElementById('stats');
+const fmt=n=>Number(n).toFixed(2).replace('.',',')+'×';
+const clamp=n=>Math.max(0.02,Math.min(3,n));
+function factorAt(position){
+ const t=Number(position)/1000;
+ return t<=0.5 ? 0.02*Math.pow(0.25/0.02,t*2) : 0.25*Math.pow(3/0.25,(t-0.5)*2);
+}
+function positionAt(value){
+ const n=clamp(value);
+ return Math.round(1000*(n<=0.25 ? 0.5*Math.log(n/0.02)/Math.log(0.25/0.02)
+   : 0.5+0.5*Math.log(n/0.25)/Math.log(3/0.25)));
+}
+let factors=[0.25,0.25], residualX=0, residualY=0;
+for(let i=1;i<=35;i++){
+ const item=document.createElement('article');
+ const title=document.createElement('b'); title.textContent='Abschnitt '+String(i).padStart(2,'0');
+ const line=document.createElement('span'); line.textContent='Bewege zwei Finger gleichmäßig nach oben oder unten.';
+ item.append(title,line); content.append(item);
+}
+function display(){
+ document.getElementById('vy').textContent=fmt(factors[0]);
+ document.getElementById('hx').textContent=fmt(factors[1]);
+ for(const el of [vertical,horizontal,vnum,hnum]) el.disabled=mode.value==='native';
+ residualX=residualY=0;
+}
+function setBoth(value){
+ factors=[value,value];
+ vertical.value=horizontal.value=positionAt(value);
+ vnum.value=hnum.value=value.toFixed(2);
+ display();
+}
+[[vertical,vnum,0],[horizontal,hnum,1]].forEach(([slider,num,index])=>{
+ slider.addEventListener('input',()=>{
+  factors[index]=Math.round(factorAt(slider.value)*1000)/1000;
+  num.value=factors[index].toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
+  display();
+ });
+ num.addEventListener('change',()=>{
+  const parsed=Number(num.value);
+  factors[index]=Number.isFinite(parsed)&&num.value!==''?clamp(parsed):factors[index];
+  slider.value=positionAt(factors[index]); num.value=factors[index].toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
+  display();
+ });
+});
+mode.addEventListener('change',display);
+document.getElementById('middle').addEventListener('click',()=>{mode.value='scaled';setBoth(0.25);});
+document.getElementById('reset').addEventListener('click',()=>{mode.value='scaled';setBoth(1);});
+document.getElementById('top').addEventListener('click',()=>{test.scrollTop=0;test.scrollLeft=0;residualX=residualY=0;});
+let last=0;
+test.addEventListener('wheel',e=>{
+ if(e.ctrlKey) return;
+ if(mode.value==='scaled' && e.cancelable){
+  e.preventDefault();
+  const unit=e.deltaMode===1?16:e.deltaMode===2?test.clientHeight:1;
+  residualX+=e.deltaX*unit*factors[1]; residualY+=e.deltaY*unit*factors[0];
+  const dx=Math.trunc(residualX), dy=Math.trunc(residualY);
+  residualX-=dx; residualY-=dy;
+  test.scrollLeft+=dx; test.scrollTop+=dy;
+ }
+ const now=performance.now();
+ if(now-last>100){stats.textContent='Modus '+(mode.value==='native'?'Browser-Standard':'Faktor')+' · Vertikal '+fmt(factors[0])+' · Horizontal '+fmt(factors[1]);last=now;}
+},{passive:false});
+setBoth(0.25);
+</script>
+</main></body></html>
