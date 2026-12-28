@@ -1,4 +1,4 @@
-# Apple Trackpad Steuerung für Linux 1.0.7 (Testversion)
+# Apple Trackpad Steuerung für Linux 1.0.8 (Testversion)
 
 Inoffizielle GNOME-App für Zorin mit GNOME Shell 46 und Wayland.
 
@@ -12,9 +12,12 @@ Dafür ist ein **separater, experimenteller Mutter-Patch** erforderlich;
 das normale App-Paket ersetzt keine GNOME-Systembibliotheken. Andere
 Distributionen oder Mutter-Versionen sind nicht bestätigt.
 
-## Installation
+## Installation – zwei strikt getrennte Downloads
 
-Das .deb öffnen und installieren. Nach einem Upgrade bei Bedarf ab- und
+1. **Normale App** (`Apple-Trackpad-Steuerung-fuer-Linux-1.0.8-Test-Zorin.deb`): Das .deb öffnen und installieren. Installiert die App und zugehörige GNOME-Erweiterung, ersetzt keine Mutter-Bibliotheken.
+2. **Optionales Scrollmodul – EXPERIMENTELL** (`Trackpad-Scrollmodul-Installer-Zorin-18.2-EXPERIMENTELL.deb`): separater Assistent, ausschließlich für exakt Zorin 18.2 / amd64 / GNOME 46 / Wayland und Mutter 46.2-1ubuntu0.24.04.19+zorin2. Die Installation des Assistenten allein ersetzt keine Systembibliotheken. Der Menüeintrag „Trackpad Scrollmodul (Experiment)“ prüft den Paketstand, sichert die Originalpakete, erstellt/verifiziert einen Timeshift-Schnappschuss und verlangt ausdrücklich eine zweite Bestätigung. **Benutzung auf eigene Gefahr; die grafische Anmeldung kann ausfallen.** Zuerst in einer VM testen und den Rückweg kennen. Siehe [Scrollmodul-Installation und Rückweg](SCROLL-INSTALLER.md).
+
+ Nach einem Upgrade bei Bedarf ab- und
 wieder anmelden. Die App heißt „Apple Trackpad Steuerung für Linux“.
 Die Erweiterung wird beim GNOME-Login eingerichtet. Frühere Benutzerkopien
 werden unter ~/.local/share/trackpad-steuerung-backups/ gesichert.
@@ -40,7 +43,7 @@ werden unter ~/.local/share/trackpad-steuerung-backups/ gesichert.
   Sie können auch das Mausrad beeinflussen. Die Wirkung kann je nach
   Firefox-Version und Eingabegerät abweichen. Zum Zurücksetzen beide Werte
   auf 100 % setzen und erneut speichern. Andere Apps bleiben unverändert.
-- Einstellungen lassen sich als JSON sichern und laden. Firefox-Profile
+- Einstellungen lassen sich direkt in einer sichtbaren, editierbaren JSON-Datei sichern und laden; frühere gültige Sicherungen werden beim Überschreiben archiviert. Firefox-Profile
   werden separat bearbeitet und sind in dieser Sicherung nicht enthalten.
 
 ## Grenzen
@@ -83,4 +86,4 @@ GNOME 46 und Wayland. Andere Gestenerweiterungen können sich überschneiden.
 
 [Scroll-Experiment](SCROLL-EXPERIMENT.md) beschreibt den separaten
 Mutter-Patch und den Teststand. Die Datei Trackpad-Scrolltest.html dient
-zum Ausprobieren der Faktoren im Browser. Die normale App enthält keine gepatchte Systembibliothek. Die experimentellen Mutter-Pakete werden nicht als allgemeines Installationspaket veröffentlicht. Bitte zuerst in einer separaten VM testen und einen geprüften Wiederherstellungsweg vorsehen.
+zum Ausprobieren der Faktoren im Browser. Die normale App enthält keine gepatchte Systembibliothek. Der getrennte Test-Assistent enthält genau die erprobten vier Pakete mit strenger Versionsprüfung und ausdrücklicher Zustimmung. Er ist keine allgemeine Freigabe und deaktiviert keine Sicherheitsupdates. Bitte zuerst in einer separaten VM testen und einen geprüften Wiederherstellungsweg vorsehen.

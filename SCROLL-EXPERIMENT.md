@@ -20,5 +20,5 @@ Am 28.12.2026 wurde die Änderung mit einem echten Magic Trackpad der ersten Gen
 Der Patch ändert Mutter und kann die grafische Anmeldung beeinträchtigen.
 Nicht auf einem produktiven System installieren. Vor Tests eine getrennte
 Installation oder VM und einen geprüften Wiederherstellungsweg vorsehen.
-Die experimentellen Pakete sind nicht Teil des normalen App-Releases.
+Die experimentellen Pakete sind nicht Teil des normalen App-Releases. Ein separat gekennzeichneter, kompatibilitätsgeprüfter Assistent ist als Testdownload verfügbar. Siehe SCROLL-INSTALLER.md.
 Mutter-Patches müssen zur jeweiligen Distributionsversion passen.

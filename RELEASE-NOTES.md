@@ -1,3 +1,9 @@
+# Version 1.0.8 – Testversion
+
+- Einstellungen direkt in eine sichtbare und editierbare JSON-Datei sichern, ohne Dateidialog.
+- Vorhandene Trackpad-Sicherung wird beim erneuten Speichern archiviert; fremde Dateien werden nicht überschrieben.
+- Laden aus dem eingetragenen Pfad; Dateiauswahl optional.
+
 # Version 1.0.7 – Kompakte Testversion
 
 - Kleines Fenster (480 × 440) mit vier Reitern: Zeiger & Scrollen, Gesten, Zoom & Firefox, System & Sicherung.

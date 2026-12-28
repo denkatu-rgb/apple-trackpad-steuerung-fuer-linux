@@ -71,3 +71,8 @@
 - Standardfenster 480 × 440; vier direkt erreichbare Reiter, vertikale Rollfläche nur bei Platzbedarf.
 - Alle bisherigen Regler, Schalter und Sicherungsfunktionen sind erreichbar; Tooltip-Erläuterungen und 300-ms-Schutz prüfen.
 - Scrolltempo auf Standardwerte zurücksetzen. Unterschiedliche Ausgangsgeschwindigkeiten von Anwendungen bleiben möglich.
+
+## Version 1.0.8 – Sichern/Laden
+- Datei im sichtbaren Pfad direkt speichern, laden und bestehende Sicherung archivieren.
+- Fremde JSON-Datei und symbolischen Link nicht überschreiben.
+- Dateiauswahl bleibt optional; der primäre Speichervorgang verwendet keinen Dateidialog.

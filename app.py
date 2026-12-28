@@ -9,6 +9,7 @@ from pathlib import Path
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gio, GLib
 from slider_guard import protect_scale
+from settings_storage import settings_path, load_snapshot, save_snapshot
 
 SCHEMA = "org.gnome.shell.extensions.trackpad-window-drag"
 TOUCHPAD = "org.gnome.desktop.peripherals.touchpad"
@@ -34,7 +35,7 @@ class TrackpadApp(Gtk.Application):
             setup_extension.initialize()
         except (OSError, RuntimeError, subprocess.SubprocessError, ValueError):
             pass  # The setup button remains available if initialization fails.
-        win = Gtk.ApplicationWindow(application=self, title="Apple Trackpad Steuerung · 1.0.7")
+        win = Gtk.ApplicationWindow(application=self, title="Apple Trackpad Steuerung · 1.0.8")
         win.set_default_size(480, 440)
         win.set_size_request(360, 270)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -138,17 +139,33 @@ class TrackpadApp(Gtk.Application):
         self.update_overview()
         self.refresh_status()
         GLib.timeout_add_seconds(5, self.refresh_status)
+        backup_label = Gtk.Label(label="Sicherungsdatei", xalign=0)
+        setup.append(backup_label)
+        document_dir = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS)
+        folder = Path(document_dir) if document_dir and Path(document_dir).is_dir() else Path.home()
+        path_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.backup_path = Gtk.Entry(hexpand=True)
+        self.backup_path.set_width_chars(18)
+        self.backup_path.set_text(str(folder / "Trackpad-Einstellungen.json"))
+        self.backup_path.set_tooltip_text("Pfad der JSON-Sicherung. Kann direkt bearbeitet werden.")
+        backup_label.set_mnemonic_widget(self.backup_path)
+        choose = Gtk.Button(label="Datei wählen")
+        choose.connect("clicked", self.browse_settings_file)
+        path_row.append(self.backup_path)
+        path_row.append(choose)
+        setup.append(path_row)
         backup_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         save = Gtk.Button(label="Einstellungen sichern")
         load = Gtk.Button(label="Einstellungen laden")
-        save.connect("clicked", lambda *_: self.choose_settings_file(True))
-        load.connect("clicked", lambda *_: self.choose_settings_file(False))
+        save.connect("clicked", lambda *_: self.process_settings_file(True))
+        load.connect("clicked", lambda *_: self.process_settings_file(False))
         backup_row.append(save)
         backup_row.append(load)
         setup.append(backup_row)
-        self.file_status = Gtk.Label(xalign=0, wrap=True)
+        self.file_status = Gtk.Label(xalign=0, wrap=True, selectable=True)
         setup.append(self.file_status)
-        note(setup, "Apple Trackpad Steuerung für Linux 1.0.7 · Testversion")
+        note(setup, "Sichern schreibt direkt in die angegebene Datei. Eine bestehende Trackpad-Sicherung wird zusätzlich archiviert.")
+        note(setup, "Apple Trackpad Steuerung für Linux 1.0.8 · Testversion")
         stack.set_visible_child_name("pointer")
         self.page_stack = stack
         win.present()
@@ -222,32 +239,45 @@ class TrackpadApp(Gtk.Application):
             self.pad.set_boolean(key, data[key])
         Gio.Settings.sync()
 
-    def choose_settings_file(self, save):
-        action = Gtk.FileChooserAction.SAVE if save else Gtk.FileChooserAction.OPEN
-        dialog = Gtk.FileChooserNative.new(
-            "Trackpad-Einstellungen sichern" if save else "Trackpad-Einstellungen laden",
-            self.get_active_window(), action, "_Speichern" if save else "_Öffnen", "_Abbrechen")
-        if save:
-            dialog.set_current_name("Trackpad-Einstellungen.json")
-        def responded(chooser, response):
-            if response == Gtk.ResponseType.ACCEPT:
-                try:
-                    file = chooser.get_file()
-                    path = file.get_path() if file else None
-                    if not path:
-                        raise ValueError("Bitte eine lokale Datei wählen.")
-                    if save:
-                        Path(path).write_text(json.dumps(self.settings_snapshot(), indent=2) + "\n", encoding="utf-8")
-                        self.file_status.set_text("Einstellungen wurden gesichert.")
-                    else:
-                        data = json.loads(Path(path).read_text(encoding="utf-8"))
-                        self.apply_snapshot(data)
-                        self.file_status.set_text("Einstellungen wurden übernommen.")
-                except (OSError, ValueError, TypeError) as error:
-                    self.file_status.set_text("Datei konnte nicht verarbeitet werden: " + str(error))
-            chooser.destroy()
-        dialog.connect("response", responded)
-        dialog.show()
+    def process_settings_file(self, save):
+        try:
+            path = settings_path(self.backup_path.get_text())
+            if save:
+                previous = save_snapshot(path, self.settings_snapshot())
+                text = "Einstellungen gesichert: " + str(path)
+                if previous:
+                    text += "\nVorherige Sicherung: " + previous.name
+            else:
+                self.apply_snapshot(load_snapshot(path))
+                text = "Einstellungen übernommen: " + str(path)
+            self.file_status.set_text(text)
+        except (OSError, ValueError, TypeError, UnicodeError) as error:
+            self.file_status.set_text("Datei konnte nicht verarbeitet werden: " + str(error))
+
+    def browse_settings_file(self, *_):
+        # Optional click-to-browse; ordinary backup does not depend on portals.
+        if getattr(self, "file_dialog", None) is not None:
+            return
+        dialog = Gtk.FileDialog(title="Trackpad-Sicherungsdatei auswählen", modal=True)
+        self.file_dialog = dialog
+        try:
+            path = settings_path(self.backup_path.get_text())
+            if path.parent.is_dir():
+                dialog.set_initial_folder(Gio.File.new_for_path(str(path.parent)))
+        except ValueError:
+            pass
+        def selected(source, result):
+            try:
+                file = source.open_finish(result)
+                path = file.get_path() if file else None
+                if path:
+                    self.backup_path.set_text(path)
+            except GLib.Error as error:
+                if not error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
+                    self.file_status.set_text("Dateiauswahl fehlgeschlagen. Du kannst den Pfad direkt eingeben.")
+            finally:
+                self.file_dialog = None
+        dialog.open(self.get_active_window(), None, selected)
 
     def setup_extension(self, *_):
         try:

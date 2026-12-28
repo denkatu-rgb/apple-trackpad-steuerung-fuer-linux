@@ -10,7 +10,7 @@ mkdir -p "$stage/DEBIAN" "$lib/extension/schemas" "$stage/usr/bin" \
   "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/scalable/apps" \
   "$stage/usr/share/doc/trackpad-steuerung" "$stage/etc/xdg/autostart" build
 install -m 644 debian-control "$stage/DEBIAN/control"
-install -m 644 app.py setup_extension.py zoom_scroll.py firefox_scroll.py slider_guard.py "$lib/"
+install -m 644 app.py setup_extension.py zoom_scroll.py firefox_scroll.py slider_guard.py settings_storage.py "$lib/"
 install -m 644 extension.js geometry.js settingsBridge.js fourFinger.js metadata.json "$lib/extension/"
 install -m 644 ./*.gschema.xml "$lib/extension/schemas/"
 glib-compile-schemas --strict "$lib/extension/schemas"
@@ -22,4 +22,4 @@ install -m 644 ./*.svg "$stage/usr/share/icons/hicolor/scalable/apps/"
 install -m 644 trackpad-steuerung-autostart.desktop "$stage/etc/xdg/autostart/"
 install -m 644 LICENSE "$stage/usr/share/doc/trackpad-steuerung/copyright"
 install -m 644 README.Debian "$stage/usr/share/doc/trackpad-steuerung/"
-dpkg-deb --root-owner-group --build "$stage" build/Apple-Trackpad-Steuerung-fuer-Linux-1.0.7-Test-Zorin.deb
+dpkg-deb --root-owner-group --build "$stage" build/Apple-Trackpad-Steuerung-fuer-Linux-1.0.8-Test-Zorin.deb
