@@ -2,6 +2,12 @@
 
 Inoffizielle GNOME-App für Zorin mit GNOME Shell 46 und Wayland.
 
+## Entstehung und Transparenz / Project origins
+
+Dieses Projekt entstand aus dem Wunsch eines Linux-Nutzers ohne eigene Programmierkenntnisse, sein Apple Magic Trackpad unter Linux ähnlich angenehm wie am Mac zu bedienen. Idee, Anforderungen und Praxistests kommen von ihm; der Programmcode wurde mit Unterstützung von ChatGPT (KI) entwickelt. Das Projekt ist experimentell. Beiträge, Code-Reviews und Verbesserungen durch erfahrene Entwickler sind ausdrücklich willkommen.
+
+*English:* This project was initiated and tested by a Linux user with no programming background, with code developed using ChatGPT (AI). It is experimental; contributions, code reviews and improvements from experienced developers are very welcome.
+
 **Aktueller Stand:** kompakte App mit vier Reitern (Zeiger & Scrollen,
 Gesten, Zoom & Firefox, System & Sicherung), kleinerem Fenster und 300-ms-
 Scrollschutz für Regler. Klicken und Ziehen bleiben unmittelbar möglich.
