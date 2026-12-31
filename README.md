@@ -1,4 +1,4 @@
-# Apple Trackpad Steuerung für Linux 1.0.8 (Testversion)
+# Tracky / Apple Trackpad Steuerung für Linux 1.0.22 (Testversion)
 
 Inoffizielle GNOME-App für Zorin mit GNOME Shell 46 und Wayland.
 
@@ -8,22 +8,22 @@ Dieses Projekt entstand aus dem Wunsch eines Linux-Nutzers ohne eigene Programmi
 
 *English:* This project was initiated and tested by a Linux user with no programming background, with code developed using ChatGPT (AI). It is experimental; contributions, code reviews and improvements from experienced developers are very welcome.
 
-**Aktueller Stand:** kompakte App mit vier Reitern (Zeiger & Scrollen,
-Gesten, Zoom & Firefox, System & Sicherung), kleinerem Fenster und 300-ms-
-Scrollschutz für Regler. Klicken und Ziehen bleiben unmittelbar möglich.
+## Neu in 1.0.22 / What's new
 
-Die optionale systemweite Scrolltempo-Funktion wurde mit einem echten Magic
-Trackpad 1 unter Zorin OS 18.2 / GNOME 46 / Wayland qualitativ getestet.
-Dafür ist ein **separater, experimenteller Mutter-Patch** erforderlich;
-das normale App-Paket ersetzt keine GNOME-Systembibliotheken. Andere
-Distributionen oder Mutter-Versionen sind nicht bestätigt.
+- Kompakte Oberfläche mit persönlicher Zeiger-Regler-Mitte, Rückgängig und geschützten Schiebereglern.
+- Eigene einstellbare Randfederung innerhalb Trackys; Firefox und Brave (auch Flatpak) können ihre native Browser-Federung verwenden.
+- Programmübersicht mit Suche, lokalen Gruppen-Vorschlägen und Erkennung neuer Desktop-Einträge. Bestehende Profile bleiben erhalten; Änderungen erst nach ausdrücklicher Übernahme. **Keine automatische Scrollmessung bisher.**
+- Mit dem **separaten** experimentellen Mutter-Test4-Modul: getrennte Scrollfaktoren, Anlauf, optionales Ausrollen pro App und Mac-ähnliche Zeigerkurve für Magic Trackpad 1.
 
-## Installation – zwei strikt getrennte Downloads
+*English:* The 1.0.22 pre-release adds a compact UI, personal slider center, undo, optional app-local elastic edges, Brave Flatpak support, searchable desktop application inventory and explicitly reviewed group suggestions. The optional Mutter Test4 module adds scroll factors, start ramp, per-app coast and an experimental pointer curve for Magic Trackpad 1. The inventory is not an automatic scroll speed measurement.
 
-1. **Normale App** (`Apple-Trackpad-Steuerung-fuer-Linux-1.0.8-Test-Zorin.deb`): Das .deb öffnen und installieren. Installiert die App und zugehörige GNOME-Erweiterung, ersetzt keine Mutter-Bibliotheken.
-2. **Optionales Scrollmodul – EXPERIMENTELL** (`Trackpad-Scrollmodul-Installer-Zorin-18.2-EXPERIMENTELL.deb`): separater Assistent, ausschließlich für exakt Zorin 18.2 / amd64 / GNOME 46 / Wayland und Mutter 46.2-1ubuntu0.24.04.19+zorin2. Die Installation des Assistenten allein ersetzt keine Systembibliotheken. Der Menüeintrag „Trackpad Scrollmodul (Experiment)“ prüft den Paketstand, sichert die Originalpakete, erstellt/verifiziert einen Timeshift-Schnappschuss und verlangt ausdrücklich eine zweite Bestätigung. **Benutzung auf eigene Gefahr; die grafische Anmeldung kann ausfallen.** Zuerst in einer VM testen und den Rückweg kennen. Siehe [Scrollmodul-Installation und Rückweg](SCROLL-INSTALLER.md).
+**Downloads:** [v1.0.22-test1 release](https://github.com/denkatu-rgb/apple-trackpad-steuerung-fuer-linux/releases/tag/v1.0.22-test1)
 
- Nach einem Upgrade bei Bedarf ab- und
+**Sicherheit / Safety:** Normales App-Paket und experimentelles Mutter-Modul sind getrennt. Das App-Paket ersetzt weder Mutter noch GTK. Das Mutter-Modul ist nur für den exakt passenden Zorin-18.2/amd64/GNOME-46/Wayland-Quellstand vorgesehen; eine VM und ein vollständiger, geprüfter Rückweg sind dringend empfohlen. Ein Fehler im Compositor kann den Desktop unbenutzbar machen. Keine allgemeine Freigabe, keine Garantie der Kompatibilität mit anderen Distributionen. Weitere Hinweise unter [SCROLL-INSTALLER.md](SCROLL-INSTALLER.md).
+
+## Installation
+
+Das .deb öffnen und installieren. Nach einem Upgrade bei Bedarf ab- und
 wieder anmelden. Die App heißt „Apple Trackpad Steuerung für Linux“.
 Die Erweiterung wird beim GNOME-Login eingerichtet. Frühere Benutzerkopien
 werden unter ~/.local/share/trackpad-steuerung-backups/ gesichert.
@@ -49,12 +49,12 @@ werden unter ~/.local/share/trackpad-steuerung-backups/ gesichert.
   Sie können auch das Mausrad beeinflussen. Die Wirkung kann je nach
   Firefox-Version und Eingabegerät abweichen. Zum Zurücksetzen beide Werte
   auf 100 % setzen und erneut speichern. Andere Apps bleiben unverändert.
-- Einstellungen lassen sich direkt in einer sichtbaren, editierbaren JSON-Datei sichern und laden; frühere gültige Sicherungen werden beim Überschreiben archiviert. Firefox-Profile
+- Einstellungen lassen sich als JSON sichern und laden. Firefox-Profile
   werden separat bearbeitet und sind in dieser Sicherung nicht enthalten.
 
 ## Grenzen
 
-Das normale GNOME-46-Paket bietet keinen globalen Scrolltempo-Regler. Mit dem separaten experimentellen Mutter-Patch werden die zwei Regler für vertikales und horizontales Tempo verfügbar (0,02–3,00×). Dieser Faktor skaliert echte Finger-Scrollereignisse; verschiedene Programme und Browser können trotzdem unterschiedliche Ausgangsgeschwindigkeiten haben.
+Es gibt im normalen GNOME-46-Paket keinen globalen Scrolltempo-Regler.
 Die App verändert keine bestehenden Zoomgesten in Browsern. Bildschirmzoom
 vergrößert den gesamten Bildschirm und ist eine Bedienungshilfe.
 
@@ -92,4 +92,50 @@ GNOME 46 und Wayland. Andere Gestenerweiterungen können sich überschneiden.
 
 [Scroll-Experiment](SCROLL-EXPERIMENT.md) beschreibt den separaten
 Mutter-Patch und den Teststand. Die Datei Trackpad-Scrolltest.html dient
-zum Ausprobieren der Faktoren im Browser. Die normale App enthält keine gepatchte Systembibliothek. Der getrennte Test-Assistent enthält genau die erprobten vier Pakete mit strenger Versionsprüfung und ausdrücklicher Zustimmung. Er ist keine allgemeine Freigabe und deaktiviert keine Sicherheitsupdates. Bitte zuerst in einer separaten VM testen und einen geprüften Wiederherstellungsweg vorsehen.
+zum Ausprobieren der Faktoren im Browser. Die normale App enthält keinen
+systemweiten Scroll-Patch.
+
+### Fenster erkennen (experimentell)
+
+Im Reiter Profile einmal „Fenster erkennen (4 Sekunden)“ wählen, gewünschtes Wayland-Fenster anklicken, nach vier Sekunden zurück zur App, Faktoren einstellen und Profil übernehmen. Nur die Programm-ID wird einmalig lokal gelesen, ohne Fenstertitel oder Inhalte; die Antwort wird wieder gelöscht. Manuelle Auswahl funktioniert weiterhin. Die neue GNOME-Erweiterung erfordert gegebenenfalls eine neue Anmeldung.
+
+
+### Kompakte Oberfläche 1.0.17
+Vier Hauptreiter (Zeiger, Scrollen, Gesten, Profile) und aufklappbare
+Detailregler. Zeiger- und Touchpad-Einstellungen greifen direkt auf dieselben
+GNOME-Einstellungen wie Zorin zu. Unter Profile passen die Schnellschaltflächen
+„Zu schnell“ und „Zu langsam“ die beiden noch nicht gespeicherten Faktoren an;
+erst „Profil übernehmen“ aktiviert sie. Beim Rücksetzen auf Standardtempo gilt
+wieder das globale Tempo. Browser-Randfedern und Firefox-Optionen sind unter
+Scrollen/Browser erreichbar, Zoom unter Gesten. Sicherung, Modulstatus und
+Testfläche befinden sich im Kopfmenü. Die Rückgängig-Schaltfläche gilt für
+die letzte direkte Tracky-Systemänderung; extern geänderte Werte werden
+nicht überschrieben. Browserdateien werden separat gesichert.
+
+### App-lokale Randfedern 1.0.18
+Unter **Scrollen → Randfedern in Tracky** optional einschalten. Das Modul verändert nur Trackys eigene Fenster, nicht GTK oder andere Apps. [Details, Quellen und Testgrenzen](RAND-APP-LOKAL.md).
+
+### Profil-Vorschlagsassistent 1.0.19
+Unter **Profile → Grundeinstellung** optional einschalten und Programme erfassen. Lokale Gruppenreferenzen sind ungemessene Vorschläge; ohne Referenz globales Tempo. Erst nach individueller Auswahl und expliziter Übernahme entstehen neue Profile. Bestehende Werte bleiben unverändert. [Details und Mess-Roadmap](PROFIL-ASSISTENT.md).
+
+### Neue Programme 1.0.20
+Nach aktivierter und ausdrücklich gemerkter Erstinventur bietet Tracky nur neue Desktop-IDs zur Prüfung an. Eigenständige lokale Baseline, keine automatischen Faktoränderungen. Bei ausgeschaltetem Assistenten keine Suche.
+
+### Persönliche Regler-Mitte 1.0.21
+Unter Zeiger die aktuellen Istwerte auf ausdrücklichen Klick als persönliche Mitte setzen. Die Skala passt sich an, die Zeigerwerte selbst bleiben dabei unverändert.
+
+
+### Durchsuchbare Programmübersicht 1.0.22
+Alle lokal erfassten Desktop-Einträge sind auch bei null neuen Programmen
+sichtbar. Die Übersicht zeigt Profilstatus und Programmgruppe. Der getrennte
+Assistent kann abgeschaltet werden; vorhandene Profile bleiben erhalten.
+Das experimentelle Messprotokoll in [experimental/calibration](experimental/calibration)
+verarbeitet derzeit nur synthetische Bilddaten und ist nicht im laufenden
+Desktop integriert.
+
+### Optionales Dateimanager-Experiment
+Ein privater GTK4-Testbuild für Nautilus wurde qualitativ erprobt, ist aber
+nicht Teil dieses App-Pakets und wird nicht als normale Systembibliothek
+verteilt. Der historische unabhängige [GTK4-Patch](experimental/gtk4) ist
+ausschließlich als Entwicklungsreferenz für einen exakt passenden GTK-Build
+gedacht. Keine GTK-Systembibliothek ersetzen.

@@ -1,36 +1,13 @@
-# Trackpad-Scrollmodul – EXPERIMENTELL
+# Optionales Mutter-Test4-Modul (experimentell)
 
-Der separate Assistent ist ausschließlich für Zorin OS 18.2, amd64, GNOME 46,
-Wayland und genau `46.2-1ubuntu0.24.04.19+zorin2` vorgesehen. Er enthält vier
-Testpakete mit `+trackpadtest1`, deren Wirkung an einem Magic Trackpad 1
-qualitativ bestätigt wurde. Andere Versionen und Hardware sind nicht getestet.
+**Nicht für produktive Systeme.** Zuerst eine getrennte Testinstallation oder VM verwenden. Ein Fehler im GNOME-Compositor kann die grafische Anmeldung verhindern. Nur für Zorin OS 18.2, amd64, GNOME Shell 46, Wayland und Mutter 46.2-1ubuntu0.24.04.19+zorin2. Auf anderen Paketständen nicht installieren. Keine anderen GNOME-Pakete löschen, Downgrades erzwingen oder Systemupdates dauerhaft sperren.
 
-**Risiko:** Mutter ist die Kernbibliothek der grafischen Oberfläche. Eine
-Änderung kann die grafische Anmeldung, Stabilität oder Systemupdates
-beeinträchtigen. Es gibt keine Garantie. Der Assistent installiert die
-Mutter-Pakete nicht automatisch bei seiner eigenen .deb-Installation.
+Normale App: Apple-Trackpad-Steuerung-fuer-Linux-1.0.22-Test-Zorin.deb. Keine Mutter-/GTK-Systembibliothek enthalten. Die optionalen Test4-Pakete und der dazugehörige vollständige Debian-Quellstand sind separat in den Release-Downloads erhältlich. Vor Installation ein frisches, geprüftes Systemabbild und einen offline verfügbaren Rückweg mit **allen vier** ursprünglichen Paketen sichern. Wenn das nicht möglich ist, abbrechen.
 
-1. Erst die normale Trackpad-App installieren (ohne veränderte Mutter-Pakete).
-2. Dieses separate .deb installieren. Im App-Menü erscheint der Eintrag
-   „Trackpad Scrollmodul (Experiment)“. Vorab Timeshift einrichten und einen
-   funktionierenden Zorin-Live-USB bereithalten. Teste zunächst in einer VM.
-3. Menüeintrag starten, Risiko lesen und bewusst bestätigen. Der Assistent
-   prüft inkompatible Versionen, Paketprüfsummen und den APT-Plan, legt die
-   offiziellen Originalpakete unter ~/Trackpad-Scrollmodul-Rueckweg ab und
-   erstellt/verifiziert einen Timeshift-Schnappschuss. Erst danach wird eine
-   zweite Bestätigung für die experimentelle Installation eingeholt.
-4. Rechner selbst neu starten und danach die beiden Scrollregler in der
-   normalen Trackpad-App verwenden. Programme können unterschiedlich schnell
-   scrollen: Der Eingabefaktor wirkt relativ zur jeweiligen Anwendung.
+Test4 enthält die bisherigen Scrollfaktoren/Anlaufkurve (bis 6000 ms)/optionale Trägheit, die neue Mac-ähnliche Kurve (standardmäßig aus) nur für Magic Trackpad 1 (05ac:030e) bei adaptivem Zeigermodus. Kein Apple-Code. Der Kurvenkern ist vom MIT-lizenzierten Projekt [libtouchpadphysics](https://github.com/linuxtouchpad/libtouchpadphysics) (Duane Johnson) abgeleitet; die MIT-Lizenznotiz ist im Patch enthalten. Die visuelle Randfederung ist eine Funktion der jeweiligen Anwendung/Bibliothek, nicht dieser Mutter-Patch.
 
-**Rückweg:** Strg+Alt+F3, mit dem eigenen Linux-Benutzer anmelden und
-`bash ~/Trackpad-Scrollmodul-Rueckweg/Original-Mutter-wiederherstellen.sh`
-ausführen. Danach neu starten. Wenn dies nicht möglich ist, Timeshift vom
-Live-USB nutzen. Das Entfernen des Assistenten stellt Mutter NICHT zurück.
-Sicherheitsupdates niemals blockieren oder zurückstufen, damit der Patch passt.
-Ein neuerer Update-Stand braucht einen neu gebauten Patch.
+Die vier experimentellen .deb-Dateien gehören zusammen. Sie sind nicht als allgemeines Systemupdate geeignet. Das beigefügte, bewusst manuell aufzurufende Installationsskript prüft den Paketstand und die Originalpakete; es ersetzt keine Benutzerentscheidung oder Sicherung. Kein automatischer Neustart. Entsprechende Quellarchive enthalten den Original-Mutter-Quelltext und alle Debian-Patches einschließlich Lizenzhinweisen. Ein Entwicklungsbuild wurde in einer isolierten VM erstellt, einzelne Modelle, Schemas und ein isolierter Wayland-Start getestet; kein vollständiger GNOME-Testsuite-Freigabenachweis. Ein Anwender hat die Wirkung auf echter Hardware qualitativ bestätigt.
 
-Der komplette verwendete Mutter-Quellstand (.dsc und tar.xz), die Änderungen,
-Build-Anleitung sowie der Quellcode des Assistenten werden im separaten
-Quellcode-Archiv bereitgestellt. Dieses ist für den Nachbau in einer VM
-gedacht, nicht für das Ausführen auf produktiven Rechnern.
+Brave und Firefox haben native Trägheit. Beim nativen Randfedern das zusätzliche Tracky-Ausrollen für den betreffenden Browser deaktivieren, um doppeltes Ausrollen zu vermeiden. In Tracky selbst funktioniert die optionale Federung ohne eine GTK-Systemänderung.
+
+**English:** This is an experimental, exact-version-only compositor module, not a general Linux driver. Test in a VM and keep a verified rollback with all four original packages. The ordinary app does not replace system GTK or Mutter. The optional pointer curve is off by default and limited to Magic Trackpad 1. The full corresponding Debian source is supplied separately. No automatic measurement or general macOS parity is claimed.

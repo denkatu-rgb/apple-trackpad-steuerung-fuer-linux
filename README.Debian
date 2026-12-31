@@ -1,4 +1,4 @@
-Apple Trackpad Steuerung für Linux 1.0.8 (Testversion)
+Apple Trackpad Steuerung für Linux 1.0.22 (Testversion)
 ====================================
 
 Zielplattform ist Zorin mit GNOME Shell 46 und Wayland. Nach Installation
@@ -14,3 +14,5 @@ Benutzereinstellungen und frühere Sicherungen bleiben erhalten.
 
 Beim Fensterziehen folgt der Zeiger seiner Startposition am Fenster.
 Der Schalter in der App kann dies deaktivieren.
+
+Die integrierte Programmübersicht bietet lokale, ungemessene Vorschläge; vorhandene Profile haben Vorrang. Die Randfederung innerhalb der App ändert keine GTK-Systembibliotheken.

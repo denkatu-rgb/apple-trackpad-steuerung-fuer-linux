@@ -1,0 +1,382 @@
+--- a/data/org.gnome.mutter.trackpad-scroll.gschema.xml
++++ b/data/org.gnome.mutter.trackpad-scroll.gschema.xml
+@@ -20,5 +20,19 @@
+       <default>{}</default>
+       <summary>Per-window application scroll corrections (horizontal, vertical)</summary>
+     </key>
++    <key name="coast-tau-ms" type="d">
++      <range min="0.0" max="1000.0"/>
++      <default>224.0</default>
++      <summary>Experimental continuous scroll decay time constant</summary>
++    </key>
++    <key name="coast-strength" type="d">
++      <range min="0.0" max="3.0"/>
++      <default>2.4</default>
++      <summary>Experimental post-release velocity multiplier</summary>
++    </key>
++    <key name="coast-apps" type="as">
++      <default>[]</default>
++      <summary>Explicitly selected native Wayland apps for the experimental coast</summary>
++    </key>
+   </schema>
+ </schemalist>
+--- a/src/wayland/meta-wayland-pointer.h
++++ b/src/wayland/meta-wayland-pointer.h
+@@ -47,6 +47,8 @@
+ };
+ 
+ void meta_wayland_pointer_enable (MetaWaylandPointer *pointer);
++
++void meta_wayland_pointer_cancel_trackpad_coast (MetaWaylandPointer *pointer);
+ 
+ void meta_wayland_pointer_disable (MetaWaylandPointer *pointer);
+ 
+--- a/src/wayland/meta-wayland-pointer.c
++++ b/src/wayland/meta-wayland-pointer.c
+@@ -46,6 +46,7 @@
+ #include <linux/input.h>
+ #include <gio/gio.h>
+ #include <math.h>
++#include "wayland/meta-trackpad-coast.h"
+ #include <string.h>
+ 
+ #include "backends/meta-backend-private.h"
+@@ -114,6 +115,15 @@
+ 
+   guint32 button_count;
+   GSettings *trackpad_profiles;
++  gboolean coast_supported;
++  MetaCoastSamples coast_samples[2];
++  ClutterInputDevice *coast_device; /* identity only; never dereferenced */
++  guint coast_sample_axes;
++  guint coast_source_id;
++  guint coast_sent_axes;
++  double coast_vx, coast_vy, coast_tau, coast_strength, coast_last_ms;
++  gint64 coast_start_us;
++  guint32 coast_event_ms;
+ };
+ 
+ G_DEFINE_TYPE (MetaWaylandPointer, meta_wayland_pointer,
+@@ -511,6 +521,7 @@
+   MetaBackend *backend = backend_from_pointer (pointer);
+   MetaCursorTracker *cursor_tracker = meta_backend_get_cursor_tracker (backend);
+ 
++  meta_wayland_pointer_cancel_trackpad_coast (pointer);
+   g_hash_table_foreach (pointer->pointer_clients,
+                         make_resources_inert_foreach,
+                         NULL);
+@@ -776,6 +787,149 @@
+     }
+ }
+ 
++/* Optional, per-app fallback. Send the physical finger stop unchanged, then
++ * a separate continuous-source tail on the same focus only. Chromium cancels
++ * a native fling upon the new continuous event and excludes continuous deltas
++ * when estimating a subsequent finger fling. Other clients require testing.
++ * Default is disabled (empty allowlist). No synthetic pointer or keyboard events. */
++static gboolean
++coast_parameters (MetaWaylandPointer *pointer, double *tau, double *strength)
++{
++  MetaWindow *window;
++  g_auto (GStrv) apps = NULL;
++  const char *ids[3];
++  if (!pointer->coast_supported || !pointer->focus_surface || pointer->current != pointer->focus_surface || !pointer->focus_client || pointer->button_count)
++    return FALSE;
++  window = surface_get_effective_window (pointer->focus_surface);
++  if (!window || meta_window_get_client_type (window) != META_WINDOW_CLIENT_TYPE_WAYLAND)
++    return FALSE;
++  apps = g_settings_get_strv (pointer->trackpad_profiles, "coast-apps");
++  ids[0] = meta_window_get_gtk_application_id (window);
++  ids[1] = meta_window_get_sandboxed_app_id (window);
++  ids[2] = meta_window_get_wm_class (window);
++  for (int i = 0; i < 3; i++)
++    {
++      g_autofree char *id = ids[i] ? g_ascii_strdown (ids[i], -1) : NULL;
++      if (id && g_strv_contains ((const gchar * const *) apps, id))
++        {
++          *tau = g_settings_get_double (pointer->trackpad_profiles, "coast-tau-ms");
++          *strength = g_settings_get_double (pointer->trackpad_profiles, "coast-strength");
++          return isfinite (*tau) && isfinite (*strength) && *tau >= 30 && *tau <= 1000 && *strength > 0 && *strength <= 3;
++        }
++    }
++  return FALSE;
++}
++
++static void
++coast_send_frame (MetaWaylandPointer *pointer, guint32 time_ms,
++                  double dx, double dy, guint stop_axes)
++{
++  struct wl_resource *resource;
++  wl_fixed_t x = wl_fixed_from_double (dx), y = wl_fixed_from_double (dy);
++  if (!pointer->focus_client || (!x && !y && !stop_axes)) return;
++  if (x) pointer->coast_sent_axes |= CLUTTER_SCROLL_FINISHED_HORIZONTAL;
++  if (y) pointer->coast_sent_axes |= CLUTTER_SCROLL_FINISHED_VERTICAL;
++  wl_resource_for_each (resource, &pointer->focus_client->pointer_resources)
++    {
++      if (wl_resource_get_version (resource) < WL_POINTER_AXIS_STOP_SINCE_VERSION)
++        continue;
++      wl_pointer_send_axis_source (resource, WL_POINTER_AXIS_SOURCE_CONTINUOUS);
++      if (x) wl_pointer_send_axis (resource, time_ms, WL_POINTER_AXIS_HORIZONTAL_SCROLL, x);
++      if (y) wl_pointer_send_axis (resource, time_ms, WL_POINTER_AXIS_VERTICAL_SCROLL, y);
++      if (stop_axes & CLUTTER_SCROLL_FINISHED_HORIZONTAL)
++        wl_pointer_send_axis_stop (resource, time_ms, WL_POINTER_AXIS_HORIZONTAL_SCROLL);
++      if (stop_axes & CLUTTER_SCROLL_FINISHED_VERTICAL)
++        wl_pointer_send_axis_stop (resource, time_ms, WL_POINTER_AXIS_VERTICAL_SCROLL);
++      wl_pointer_send_frame (resource);
++    }
++}
++
++static guint32
++coast_time (MetaWaylandPointer *pointer)
++{
++  return pointer->coast_event_ms + (guint32) ((g_get_monotonic_time () - pointer->coast_start_us) / 1000);
++}
++
++static void
++coast_stop (MetaWaylandPointer *pointer)
++{
++  if (pointer->coast_sent_axes && pointer->focus_client)
++    coast_send_frame (pointer, coast_time (pointer), 0, 0, pointer->coast_sent_axes);
++  pointer->coast_sent_axes = 0;
++}
++
++void
++meta_wayland_pointer_cancel_trackpad_coast (MetaWaylandPointer *pointer)
++{
++  g_clear_handle_id (&pointer->coast_source_id, g_source_remove);
++  coast_stop (pointer);
++  meta_coast_samples_reset (&pointer->coast_samples[0]);
++  meta_coast_samples_reset (&pointer->coast_samples[1]);
++  pointer->coast_sample_axes = 0;
++  pointer->coast_device = NULL;
++}
++
++static gboolean
++coast_tick (gpointer data)
++{
++  MetaWaylandPointer *pointer = data;
++  double elapsed = (g_get_monotonic_time () - pointer->coast_start_us) / 1000.0;
++  double tau, strength, end = fmin (2000.0, pointer->coast_tau * 5.0);
++  if (!coast_parameters (pointer, &tau, &strength) || tau != pointer->coast_tau || strength != pointer->coast_strength ||
++      elapsed >= end || elapsed - pointer->coast_last_ms > 100.0)
++    {
++      pointer->coast_source_id = 0;
++      coast_stop (pointer);
++      return G_SOURCE_REMOVE;
++    }
++  double dx = meta_coast_distance (pointer->coast_vx, tau, pointer->coast_last_ms, elapsed);
++  double dy = meta_coast_distance (pointer->coast_vy, tau, pointer->coast_last_ms, elapsed);
++  pointer->coast_last_ms = elapsed;
++  coast_send_frame (pointer, coast_time (pointer), dx, dy, 0);
++  return G_SOURCE_CONTINUE;
++}
++
++static void
++coast_record_event (MetaWaylandPointer *pointer, const ClutterEvent *event,
++                    enum wl_pointer_axis_source source, double dx, double dy,
++                    ClutterScrollFinishFlags finish_flags)
++{
++  double tau, strength;
++  int64_t t = clutter_event_get_time_us (event);
++  ClutterInputDevice *device = clutter_event_get_source_device (event);
++  if (source != WL_POINTER_AXIS_SOURCE_FINGER || !coast_parameters (pointer, &tau, &strength) ||
++      (clutter_event_get_state (event) & (CLUTTER_SHIFT_MASK | CLUTTER_CONTROL_MASK | CLUTTER_MOD1_MASK | CLUTTER_SUPER_MASK)))
++    { meta_wayland_pointer_cancel_trackpad_coast (pointer); return; }
++  if (pointer->coast_source_id && (dx || dy))
++    meta_wayland_pointer_cancel_trackpad_coast (pointer);
++  if (pointer->coast_source_id) return;
++  if (pointer->coast_device != device)
++    meta_wayland_pointer_cancel_trackpad_coast (pointer);
++  pointer->coast_device = device;
++  if (dx) { meta_coast_sample (&pointer->coast_samples[0], dx, t); pointer->coast_sample_axes |= CLUTTER_SCROLL_FINISHED_HORIZONTAL; }
++  if (dy) { meta_coast_sample (&pointer->coast_samples[1], dy, t); pointer->coast_sample_axes |= CLUTTER_SCROLL_FINISHED_VERTICAL; }
++  if (!finish_flags) return;
++  if (dx || dy || (finish_flags & pointer->coast_sample_axes) != pointer->coast_sample_axes)
++    {
++      if (finish_flags & CLUTTER_SCROLL_FINISHED_HORIZONTAL) meta_coast_samples_reset (&pointer->coast_samples[0]);
++      if (finish_flags & CLUTTER_SCROLL_FINISHED_VERTICAL) meta_coast_samples_reset (&pointer->coast_samples[1]);
++      pointer->coast_sample_axes &= ~finish_flags;
++      return;
++    }
++  pointer->coast_vx = meta_coast_initial (meta_coast_velocity (&pointer->coast_samples[0], t), strength);
++  pointer->coast_vy = meta_coast_initial (meta_coast_velocity (&pointer->coast_samples[1], t), strength);
++  meta_coast_samples_reset (&pointer->coast_samples[0]);
++  meta_coast_samples_reset (&pointer->coast_samples[1]);
++  pointer->coast_sample_axes = 0;
++  if (!pointer->coast_vx && !pointer->coast_vy) return;
++  pointer->coast_tau = tau;
++  pointer->coast_strength = strength;
++  pointer->coast_last_ms = 0;
++  pointer->coast_start_us = g_get_monotonic_time ();
++  pointer->coast_event_ms = clutter_event_get_time (event);
++  pointer->coast_source_id = g_timeout_add (16, coast_tick, pointer);
++}
++
+ static void
+ handle_scroll_event (MetaWaylandPointer *pointer,
+                      const ClutterEvent *event)
+@@ -788,6 +942,8 @@
+   MetaWaylandPointerClient *client;
+   ClutterScrollFinishFlags finish_flags;
+ 
++  if (pointer->coast_source_id)
++    meta_wayland_pointer_cancel_trackpad_coast (pointer);
+   client = pointer->focus_client;
+   if (!client)
+     return;
+@@ -937,12 +1093,17 @@
+     }
+ 
+   meta_wayland_pointer_broadcast_frame (pointer);
++  coast_record_event (pointer, event, source,
++                      wl_fixed_to_double (x_value), wl_fixed_to_double (y_value), finish_flags);
+ }
+ 
+ gboolean
+ meta_wayland_pointer_handle_event (MetaWaylandPointer *pointer,
+                                    const ClutterEvent *event)
+ {
++  if (clutter_event_type (event) != CLUTTER_SCROLL)
++    meta_wayland_pointer_cancel_trackpad_coast (pointer);
++
+   switch (clutter_event_type (event))
+     {
+     case CLUTTER_MOTION:
+@@ -1065,6 +1226,7 @@
+   if (pointer->focus_surface == surface)
+     return;
+ 
++  meta_wayland_pointer_cancel_trackpad_coast (pointer);
+   pointer->last_rel_x = -FLT_MAX;
+   pointer->last_rel_y = -FLT_MAX;
+ 
+@@ -1521,6 +1683,10 @@
+     {
+       if (g_settings_schema_has_key (schema, "app-factors"))
+         pointer->trackpad_profiles = g_settings_new_full (schema, NULL, NULL);
++      pointer->coast_supported = pointer->trackpad_profiles &&
++        g_settings_schema_has_key (schema, "coast-tau-ms") &&
++        g_settings_schema_has_key (schema, "coast-strength") &&
++        g_settings_schema_has_key (schema, "coast-apps");
+       g_settings_schema_unref (schema);
+     }
+   pointer->pointer_clients =
+@@ -1533,6 +1699,7 @@
+ {
+   MetaWaylandPointer *pointer = META_WAYLAND_POINTER (object);
+ 
++  g_clear_handle_id (&pointer->coast_source_id, g_source_remove);
+   g_clear_object (&pointer->trackpad_profiles);
+   g_clear_pointer (&pointer->pointer_clients, g_hash_table_unref);
+ 
+--- a/src/wayland/meta-wayland-seat.c
++++ b/src/wayland/meta-wayland-seat.c
+@@ -433,6 +433,10 @@
+       !event_is_synthesized_crossing (event))
+     return;
+ 
++  if (meta_wayland_seat_has_pointer (seat) &&
++      clutter_event_type (event) != CLUTTER_SCROLL)
++    meta_wayland_pointer_cancel_trackpad_coast (seat->pointer);
++
+   switch (clutter_event_type (event))
+     {
+     case CLUTTER_ENTER:
+--- /dev/null
++++ b/src/wayland/meta-trackpad-coast.h
+@@ -0,0 +1,95 @@
++/* SPDX-License-Identifier: LGPL-2.0-or-later */
++#ifndef META_TRACKPAD_COAST_H
++#define META_TRACKPAD_COAST_H
++#include <math.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++
++/* Independent model, using reported measurements of a modern MacBook Pro
++ * (htx-trackpad README, not Apple source code). Distances are Wayland units.
++ * Estimate velocity from the final 50 ms; decay exponentially in real time. */
++#define COAST_SAMPLES 32
++#define COAST_WINDOW_US 50000
++#define COAST_FRESH_US 80000
++
++typedef struct {
++  int64_t end_us[COAST_SAMPLES];
++  int64_t span_us[COAST_SAMPLES];
++  double delta[COAST_SAMPLES];
++  unsigned next, count;
++  int64_t last_us;
++  double last_delta;
++} MetaCoastSamples;
++
++static inline void
++meta_coast_samples_reset (MetaCoastSamples *s)
++{
++  memset (s, 0, sizeof (*s));
++}
++
++static inline void
++meta_coast_sample (MetaCoastSamples *s, double delta, int64_t t)
++{
++  int64_t span;
++  if (!isfinite (delta) || delta == 0.0 || t <= 0)
++    return;
++  if (s->last_us && (t <= s->last_us || t - s->last_us > COAST_FRESH_US ||
++                     (delta < 0) != (s->last_delta < 0)))
++    meta_coast_samples_reset (s);
++  span = s->last_us ? t - s->last_us : 16000;
++  if (span < 1000) span = 1000;
++  if (span > COAST_WINDOW_US) span = COAST_WINDOW_US;
++  s->end_us[s->next] = t;
++  s->span_us[s->next] = span;
++  s->delta[s->next] = delta;
++  s->next = (s->next + 1) % COAST_SAMPLES;
++  if (s->count < COAST_SAMPLES) s->count++;
++  s->last_us = t;
++  s->last_delta = delta;
++}
++
++static inline double
++meta_coast_velocity (const MetaCoastSamples *s, int64_t release_us)
++{
++  double distance = 0.0, span = 0.0;
++  if (!s->count || release_us < s->last_us || release_us - s->last_us > COAST_FRESH_US)
++    return 0.0;
++  for (unsigned i = 0; i < s->count; i++)
++    {
++      unsigned j = (s->next + COAST_SAMPLES - 1 - i) % COAST_SAMPLES;
++      int64_t end = s->end_us[j];
++      int64_t begin = end - s->span_us[j];
++      int64_t window_start = release_us - COAST_WINDOW_US;
++      if (end <= window_start) break;
++      if (begin < window_start) begin = window_start;
++      if (end > release_us) end = release_us;
++      if (end > begin)
++        {
++          double weight = (double) (end - begin) / s->span_us[j];
++          distance += s->delta[j] * weight;
++          span += end - begin;
++        }
++    }
++  /* A pause before release should reduce momentum, never amplify it. */
++  span += release_us - s->last_us;
++  return span >= 1000 ? distance * 1000000.0 / span : 0.0;
++}
++
++static inline double
++meta_coast_initial (double v, double strength)
++{
++  if (!isfinite (v) || !isfinite (strength) || fabs (v) < 8 || strength <= 0)
++    return 0.0;
++  v *= strength;
++  return fmax (-3500.0, fmin (3500.0, v));
++}
++
++static inline double
++meta_coast_distance (double v, double tau_ms, double t0_ms, double t1_ms)
++{
++  if (tau_ms <= 0 || t1_ms <= t0_ms || t0_ms < 0)
++    return 0.0;
++  return v * tau_ms / 1000.0 * (exp (-t0_ms / tau_ms) - exp (-t1_ms / tau_ms));
++}
++#endif

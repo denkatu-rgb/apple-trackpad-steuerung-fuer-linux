@@ -10,7 +10,7 @@ import sys
 from gi.repository import Gio
 
 UUID = "trackpad-window-drag@codex.local"
-VERSION = 8
+VERSION = 9
 DATA = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
 STATE = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
 DEST = DATA / "gnome-shell/extensions" / UUID

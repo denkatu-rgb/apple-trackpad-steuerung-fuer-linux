@@ -1,0 +1,226 @@
+--- a/data/org.gnome.mutter.trackpad-scroll.gschema.xml
++++ b/data/org.gnome.mutter.trackpad-scroll.gschema.xml
+@@ -11,5 +11,14 @@
+       <default>1.0</default>
+       <summary>Horizontal finger scroll factor</summary>
+     </key>
++    <key name="start-ramp-ms" type="d">
++      <range min="0.0" max="6000.0"/>
++      <default>0.0</default>
++      <summary>Finger scroll start ramp duration; zero disables</summary>
++    </key>
++    <key name="app-factors" type="a{s(dd)}">
++      <default>{}</default>
++      <summary>Per-window application scroll corrections (horizontal, vertical)</summary>
++    </key>
+   </schema>
+ </schemalist>
+--- a/src/backends/native/meta-trackpad-scroll-factor.h
++++ b/src/backends/native/meta-trackpad-scroll-factor.h
+@@ -1,6 +1,8 @@
+ /* SPDX-License-Identifier: LGPL-2.0-or-later */
+ #ifndef META_TRACKPAD_SCROLL_FACTOR_H
+ #define META_TRACKPAD_SCROLL_FACTOR_H
++#include <stdbool.h>
++#include <stdint.h>
+ 
+ /* Factors are stored in thousandths to permit atomic reads on the input thread. */
+ static inline double
+@@ -10,4 +12,48 @@
+   return delta * factor_milli / 1000.0;
+ }
+ 
++/* Own implementation: respond immediately, attenuate only at gesture start.
++ * Use real timestamps, not the number of events. Each physical axis has its
++ * own state. The original stop event must always pass through unchanged. */
++typedef struct
++{
++  uint64_t start_us;
++  uint64_t last_us;
++  double last_delta;
++  bool active;
++} MetaTrackpadRamp;
++
++static inline double
++meta_trackpad_ramp (MetaTrackpadRamp *state,
++                    double delta,
++                    uint64_t time_us,
++                    bool finished,
++                    int ramp_ms)
++{
++  double t;
++  if (finished)
++    {
++      state->active = false;
++      return 0.0;
++    }
++  if (delta == 0.0)
++    return 0.0;
++  if (!state->active || time_us < state->last_us ||
++      time_us - state->last_us > 160000 ||
++      (delta < 0.0) != (state->last_delta < 0.0))
++    {
++      state->start_us = time_us;
++      state->active = true;
++    }
++  state->last_us = time_us;
++  state->last_delta = delta;
++  if (ramp_ms <= 0)
++    return delta;
++  t = (double) (time_us - state->start_us) / (ramp_ms * 1000.0);
++  if (t >= 1.0)
++    return delta;
++  /* Smoothstep, positive initial gain: no artificial input dead time. */
++  return delta * (0.35 + 0.65 * t * t * (3.0 - 2.0 * t));
++}
++
+ #endif
+--- a/src/backends/native/meta-seat-impl.c
++++ b/src/backends/native/meta-seat-impl.c
+@@ -109,6 +109,7 @@
+   GSettings *trackpad_scroll_settings;
+   gint trackpad_scroll_x_milli;
+   gint trackpad_scroll_y_milli;
++  gint trackpad_scroll_ramp_ms;
+ } MetaSeatImplPrivate;
+ 
+ static void meta_seat_impl_initable_iface_init (GInitableIface *iface);
+@@ -1993,6 +1994,20 @@
+     {
+       MetaSeatImplPrivate *priv = meta_seat_impl_get_instance_private (seat_impl);
+ 
++      MetaTrackpadRamp *ramps = g_object_get_data (G_OBJECT (device), "trackpad-scroll-ramp-v2");
++      int ramp_ms = g_atomic_int_get (&priv->trackpad_scroll_ramp_ms);
++
++      if (!ramps)
++        {
++          ramps = g_new0 (MetaTrackpadRamp, 2);
++          g_object_set_data_full (G_OBJECT (device), "trackpad-scroll-ramp-v2", ramps, g_free);
++        }
++      dx = meta_trackpad_ramp (&ramps[0], dx, time_us,
++                              (finish_flags & CLUTTER_SCROLL_FINISHED_HORIZONTAL) != 0,
++                              ramp_ms);
++      dy = meta_trackpad_ramp (&ramps[1], dy, time_us,
++                              (finish_flags & CLUTTER_SCROLL_FINISHED_VERTICAL) != 0,
++                              ramp_ms);
+       dx = meta_trackpad_scroll_scale (dx,
+                                        g_atomic_int_get (&priv->trackpad_scroll_x_milli));
+       dy = meta_trackpad_scroll_scale (dy,
+@@ -3408,7 +3423,16 @@
+   double x = g_settings_get_double (settings, "horizontal-factor");
+   double y = g_settings_get_double (settings, "vertical-factor");
+ 
++  GSettingsSchema *schema = NULL;
+   (void) key;
++  g_object_get (settings, "settings-schema", &schema, NULL);
++  if (schema)
++    {
++      if (g_settings_schema_has_key (schema, "start-ramp-ms"))
++        g_atomic_int_set (&priv->trackpad_scroll_ramp_ms,
++                          (gint) (g_settings_get_double (settings, "start-ramp-ms") + 0.5));
++      g_settings_schema_unref (schema);
++    }
+   g_atomic_int_set (&priv->trackpad_scroll_x_milli, (gint) (x * 1000 + 0.5));
+   g_atomic_int_set (&priv->trackpad_scroll_y_milli, (gint) (y * 1000 + 0.5));
+ }
+--- a/src/wayland/meta-wayland-pointer.c
++++ b/src/wayland/meta-wayland-pointer.c
+@@ -44,6 +44,8 @@
+ #include "config.h"
+ 
+ #include <linux/input.h>
++#include <gio/gio.h>
++#include <math.h>
+ #include <string.h>
+ 
+ #include "backends/meta-backend-private.h"
+@@ -111,6 +113,7 @@
+   gulong current_surface_destroyed_handler_id;
+ 
+   guint32 button_count;
++  GSettings *trackpad_profiles;
+ };
+ 
+ G_DEFINE_TYPE (MetaWaylandPointer, meta_wayland_pointer,
+@@ -737,6 +740,42 @@
+   return TRUE;
+ }
+ 
++/* Application corrections are evaluated for the actual scroll recipient,
++ * not the keyboard-focused window. No GNOME Shell polling is needed. */
++static void
++get_trackpad_profile (MetaWaylandPointer *pointer,
++                      double *x_factor,
++                      double *y_factor)
++{
++  MetaWindow *window;
++  g_autoptr (GVariant) profiles = NULL;
++  const char *ids[3];
++
++  *x_factor = *y_factor = 1.0;
++  if (!pointer->trackpad_profiles || !pointer->focus_surface)
++    return;
++  window = surface_get_effective_window (pointer->focus_surface);
++  if (!window)
++    return;
++  profiles = g_settings_get_value (pointer->trackpad_profiles, "app-factors");
++  ids[0] = meta_window_get_gtk_application_id (window);
++  ids[1] = meta_window_get_sandboxed_app_id (window);
++  ids[2] = meta_window_get_wm_class (window);
++  for (int i = 0; i < 3; i++)
++    {
++      g_autofree char *id = ids[i] ? g_ascii_strdown (ids[i], -1) : NULL;
++      double x, y;
++      if (id && g_variant_lookup (profiles, id, "(dd)", &x, &y) &&
++          isfinite (x) && isfinite (y) && x >= 0.1 && x <= 3.0 &&
++          y >= 0.1 && y <= 3.0)
++        {
++          *x_factor = x;
++          *y_factor = y;
++          return;
++        }
++    }
++}
++
+ static void
+ handle_scroll_event (MetaWaylandPointer *pointer,
+                      const ClutterEvent *event)
+@@ -803,6 +842,13 @@
+          * in pointer motion event space, multiply the vector with the 10. */
+         const double factor = 10.0;
+         clutter_event_get_scroll_delta (event, &dx, &dy);
++        if (source == WL_POINTER_AXIS_SOURCE_FINGER)
++          {
++            double x_factor, y_factor;
++            get_trackpad_profile (pointer, &x_factor, &y_factor);
++            dx *= x_factor;
++            dy *= y_factor;
++          }
+         x_value = wl_fixed_from_double (dx) * factor;
+         y_value = wl_fixed_from_double (dy) * factor;
+ 
+@@ -1467,6 +1513,16 @@
+ static void
+ meta_wayland_pointer_init (MetaWaylandPointer *pointer)
+ {
++  GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
++  GSettingsSchema *schema = source ?
++    g_settings_schema_source_lookup (source, "org.gnome.mutter.trackpad-scroll", TRUE) : NULL;
++
++  if (schema)
++    {
++      if (g_settings_schema_has_key (schema, "app-factors"))
++        pointer->trackpad_profiles = g_settings_new_full (schema, NULL, NULL);
++      g_settings_schema_unref (schema);
++    }
+   pointer->pointer_clients =
+     g_hash_table_new_full (NULL, NULL, NULL,
+                            (GDestroyNotify) meta_wayland_pointer_client_free);
+@@ -1477,6 +1533,7 @@
+ {
+   MetaWaylandPointer *pointer = META_WAYLAND_POINTER (object);
+ 
++  g_clear_object (&pointer->trackpad_profiles);
+   g_clear_pointer (&pointer->pointer_clients, g_hash_table_unref);
+ 
+   G_OBJECT_CLASS (meta_wayland_pointer_parent_class)->finalize (object);

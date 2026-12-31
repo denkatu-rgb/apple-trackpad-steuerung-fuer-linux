@@ -82,6 +82,15 @@ def protect_scale(scale, delay_ms=300, clock=GLib.get_monotonic_time):
         if scale.get_inverted():
             delta = -delta
         a = scale.get_adjustment()
+        # If Tracky's local edge observer is present, indicate that this
+        # intentional scroll was consumed by the setting, not the page.
+        ancestor = scale.get_parent()
+        while ancestor is not None:
+            elastic = getattr(ancestor, "_tracky_elastic", None)
+            if elastic is not None:
+                elastic.skip_current_scroll()
+                break
+            ancestor = ancestor.get_parent()
         scale.set_value(max(a.get_lower(), min(a.get_upper(),
                         scale.get_value() + delta * a.get_step_increment())))
         return True

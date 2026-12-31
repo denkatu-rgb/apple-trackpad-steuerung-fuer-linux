@@ -27,5 +27,13 @@
       <default>1.5</default>
       <summary>Geschwindigkeit beim Fensterziehen</summary>
     </key>
+    <key name="profile-pick-request" type="s">
+      <default>''</default>
+      <summary>Einmalige Anfrage einer Programm-ID</summary>
+    </key>
+    <key name="profile-pick-result" type="s">
+      <default>''</default>
+      <summary>Flüchtige Antwort mit Programm-ID, ohne Fenstertitel</summary>
+    </key>
   </schema>
 </schemalist>

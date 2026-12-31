@@ -17,10 +17,15 @@ export default class TrackpadWindowDrag extends Extension {
         this._pointer = null;
         this._pressed = false;
         this._watchdog = 0;
+        this._profilePickTimer = 0;
+        this._profileCleanupTimer = 0;
+        this._profilePickSignal = this._settings.connect('changed::profile-pick-request',
+            () => this._tryProfilePick());
         this._filter = Clutter.event_add_filter(global.stage,
             event => this._handle(event));
         this._lockSignal = Main.sessionMode.connect('updated', () => {
             if (Main.sessionMode.isLocked) {
+                this._cancelProfilePick();
                 this._drag = null;
                 this._releasePointer();
             }
@@ -28,6 +33,13 @@ export default class TrackpadWindowDrag extends Extension {
     }
 
     disable() {
+        this._cancelProfilePick();
+        if (this._profileCleanupTimer)
+            GLib.source_remove(this._profileCleanupTimer);
+        this._profileCleanupTimer = 0;
+        if (this._profilePickSignal)
+            this._settings.disconnect(this._profilePickSignal);
+        this._profilePickSignal = 0;
         this._fourFinger?.destroy();
         this._fourFinger = null;
         this._releasePointer();
@@ -43,6 +55,59 @@ export default class TrackpadWindowDrag extends Extension {
         this._lockSignal = 0;
         this._drag = null;
         this._settings = null;
+    }
+
+    _cancelProfilePick() {
+        if (this._profilePickTimer) {
+            GLib.source_remove(this._profilePickTimer);
+            this._profilePickTimer = 0;
+        }
+    }
+
+    _tryProfilePick() {
+        this._cancelProfilePick();
+        const request = this._settings.get_string('profile-pick-request');
+        if (!/^[0-9a-f]{32}$/.test(request) || Main.sessionMode.isLocked)
+            return;
+        // Only a deliberate UI request triggers one read. No window names,
+        // titles, content, monitoring or network transmission.
+        this._profilePickTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 4000, () => {
+            this._profilePickTimer = 0;
+            if (Main.sessionMode.isLocked ||
+                this._settings.get_string('profile-pick-request') !== request)
+                return GLib.SOURCE_REMOVE;
+            const win = global.display.focus_window;
+            let id = '';
+            if (win && win.get_client_type() === Meta.WindowClientType.WAYLAND &&
+                !this._isDesktop(win)) {
+                const candidates = [
+                    win.get_gtk_application_id?.(),
+                    win.get_sandboxed_app_id?.(),
+                    win.get_wm_class?.(),
+                ];
+                for (const candidate of candidates) {
+                    const value = (candidate || '').toLowerCase().replace(/\.desktop$/, '');
+                    if (/^[a-z0-9][a-z0-9._-]{0,199}$/.test(value)) {
+                        if (value !== 'org.trackpadsteuerung.trackpad.native')
+                            id = value;
+                        break;
+                    }
+                }
+            }
+            const response = request + '|' + id;
+            this._settings.set_string('profile-pick-result', response);
+            if (this._profileCleanupTimer)
+                GLib.source_remove(this._profileCleanupTimer);
+            this._profileCleanupTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 12, () => {
+                this._profileCleanupTimer = 0;
+                if (this._settings.get_string('profile-pick-result') === response)
+                    this._settings.set_string('profile-pick-result', '');
+                if (this._settings.get_string('profile-pick-request') === request)
+                    this._settings.set_string('profile-pick-request', '');
+                return GLib.SOURCE_REMOVE;
+            });
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _targetAtPointer() {

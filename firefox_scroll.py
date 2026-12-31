@@ -11,10 +11,15 @@ BEGIN = "# BEGIN Apple Trackpad Steuerung Scroll"
 END = "# END Apple Trackpad Steuerung Scroll"
 
 def profiles(home=None):
+    supplied_home = home is not None
     home = Path.home() if home is None else Path(home)
+    config = home / ".config" if supplied_home else Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
     roots = [
+        config / "mozilla/firefox",
         home / ".mozilla/firefox",
+        home / "snap/firefox/common/.config/mozilla/firefox",
         home / "snap/firefox/common/.mozilla/firefox",
+        home / ".var/app/org.mozilla.firefox/config/mozilla/firefox",
         home / ".var/app/org.mozilla.firefox/.mozilla/firefox",
     ]
     found = []
@@ -52,9 +57,33 @@ def read_managed(profile):
     except (OSError, UnicodeError, IndexError, ValueError):
         return (100, 100)
 
-def write_scroll(profile, vertical, horizontal):
+NATIVE_PREFS = ("apz.gtk.kinetic_scroll.enabled", "apz.overscroll.enabled")
+
+def read_native(profile):
+    """Only inspect the two documented preferences; user.js overrides prefs.js."""
+    result = {key: True for key in NATIVE_PREFS}
+    for name in ("prefs.js", "user.js"):
+        target = Path(profile) / name
+        if not target.is_file() or target.is_symlink():
+            continue
+        try:
+            with target.open(encoding="utf-8") as f:
+                for line in f:
+                    for key in NATIVE_PREFS:
+                        if key not in line:
+                            continue
+                        match = re.fullmatch(r'\s*user_pref\("'+re.escape(key)+r'",\s*(true|false)\);\s*', line)
+                        if match:
+                            result[key] = match.group(1) == "true"
+        except (OSError, UnicodeError):
+            continue
+    return tuple(result[key] for key in NATIVE_PREFS)
+
+def write_scroll(profile, vertical, horizontal, kinetic=None, overscroll=None):
     if not all(type(v) is int and 25 <= v <= 300 for v in (vertical, horizontal)):
         raise ValueError("Scrollwerte müssen zwischen 25 und 300 Prozent liegen.")
+    if any(v is not None and type(v) is not bool for v in (kinetic, overscroll)):
+        raise ValueError("Ungültiger Firefox-Schalter.")
     profile = Path(profile)
     if not profile.is_dir():
         raise ValueError("Firefox-Profil nicht gefunden.")
@@ -73,10 +102,15 @@ def write_scroll(profile, vertical, horizontal):
     text = "".join(lines)
     if text and not text.endswith("\n"):
         text += "\n"
+    existing = read_native(profile)
+    opts = [existing[0] if kinetic is None else kinetic, existing[1] if overscroll is None else overscroll]
     block = (f'{BEGIN}\n'
              f'user_pref("mousewheel.default.delta_multiplier_y", {vertical});\n'
-             f'user_pref("mousewheel.default.delta_multiplier_x", {horizontal});\n'
-             f'{END}\n')
+             f'user_pref("mousewheel.default.delta_multiplier_x", {horizontal});\n')
+    # The explicit save writes only these two documented native settings, preserving other user.js lines.
+    for key, v in zip(NATIVE_PREFS, opts):
+        block += f'user_pref("{key}", {str(v).lower()});\n'
+    block += f'{END}\n' 
     backup = None
     if target.exists():
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
