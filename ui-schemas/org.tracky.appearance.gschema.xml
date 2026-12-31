@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.tracky.appearance" path="/org/tracky/appearance/">
+    <key name="pointer-center-enabled" type="b">
+      <default>false</default>
+      <summary>Display pointer settings relative to personal middle</summary>
+    </key>
+    <key name="pointer-center-speed" type="d">
+      <default>0.0</default>
+      <range min="-1.0" max="1.0"/>
+      <summary>Personal reference value of native GNOME pointer speed</summary>
+    </key>
+    <key name="pointer-center-strength" type="d">
+      <default>0.5</default>
+      <range min="0.0" max="1.0"/>
+      <summary>Personal reference for experimental Mac pointer curve strength</summary>
+    </key>
+    <key name="profile-inventory-initialized" type="b">
+      <default>false</default>
+      <summary>First local desktop inventory explicitly confirmed</summary>
+    </key>
+    <key name="profile-inventory-known-ids" type="as">
+      <default>[]</default>
+      <summary>Reviewed local desktop IDs, retained even if removed</summary>
+    </key>
+    <key name="profile-assistant-enabled" type="b">
+      <default>false</default>
+      <summary>Enable local unmeasured profile proposal assistant</summary>
+    </key>
+    <key name="elastic-enabled" type="b">
+      <default>false</default>
+      <summary>Elastic edges for Tracky's own scrollable panels</summary>
+    </key>
+    <key name="elastic-edge-px" type="d">
+      <default>90.0</default>
+      <range min="20.0" max="160.0"/>
+      <summary>Maximum visual spring travel (logical pixels)</summary>
+    </key>
+    <key name="elastic-return-ms" type="d">
+      <default>80.0</default>
+      <range min="40.0" max="200.0"/>
+      <summary>Visual spring return time constant (milliseconds)</summary>
+    </key>
+  </schema>
+</schemalist>
