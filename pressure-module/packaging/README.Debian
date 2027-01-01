@@ -1,0 +1,28 @@
+Tracky pressure adapter 0.7 – EXPERIMENTAL, optional
+====================================================
+Only Apple Magic Trackpad 2 Lightning: USB 05ac:0265, Bluetooth 004c:0265.
+Hardware-tested on one Zorin OS 18.2/GNOME 46/Wayland setup, not a general
+Linux driver. Keep a second mouse available. One exact device only.
+The optional root helper mirrors that device using uinput; no network,
+keyboard capture, udev access widening, kernel module, passwordless policy,
+or firmware changes. The system service ships disabled.
+Use Tracky's manual Start and Stop buttons to try it. If the test succeeds,
+explicitly enable the per-user system service and choose automatic mode.
+Pressure thresholds (48–136) are arbitrary sensor units, not grams/newtons.
+Sound: normal fixed report, lower press intensity (experimental), or silent
+(no pulse; button events remain). The native palm filter remains active
+except a narrowly scoped already-held single-finger click with valid contact
+size; the unmodified raw pressure determines the click and release.
+The automatic service restores normal hardware mode at lock/logout/stop and
+retries a pre-hardware-transition contact deferral after a short delay.
+Connection loss may prevent a restore report; power-cycle the trackpad or
+reconnect through USB. An actual protocol error blocks retries on that
+connection. Normal press mode can always be used without this add-on.
+To uninstall, stop manual mode, then disable and stop only the enabled
+tracky-pressure@UID.service; the package refuses removal while active.
+Protocol references:
+https://github.com/nexustar/linux-hid-magicmouse (GPL-2.0)
+https://github.com/aaronroquefonseca/linux-trackpad-driver (MIT/Apache-2.0)
+at commit 21e3c95f80de4b628c0f547023436ff0ab8ececf.
+Independent threshold/event-relay implementation and fixed documented
+hardware reports. GPL-2.0-only for the pressure helper. Not Apple software.

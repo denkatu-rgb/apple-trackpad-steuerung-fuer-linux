@@ -1,0 +1,24 @@
+[Unit]
+Description=Tracky optional pressure mode (UID %i)
+After=systemd-logind.service
+Wants=systemd-logind.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B -I /usr/lib/tracky-pressure/supervisor.py %i
+KillMode=mixed
+TimeoutStopSec=15s
+Restart=no
+UMask=0022
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+RuntimeDirectory=tracky-pressure-auto tracky-pressure
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/run/tracky-pressure-auto /run/tracky-pressure /var/lib/tracky-pressure
+StateDirectory=tracky-pressure
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

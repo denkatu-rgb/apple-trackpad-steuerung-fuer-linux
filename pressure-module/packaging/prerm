@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+if [ -e /run/tracky-pressure/exclusive.lock ]; then
+if [ -e /run/tracky-pressure-auto/exclusive.lock ]; then
+  exec 8</run/tracky-pressure-auto/exclusive.lock
+  if ! flock -n -x 8; then echo "Bitte automatischen Tracky-Druckdienst zuerst stoppen." >&2; exit 1; fi
+fi
+  exec 9</run/tracky-pressure/exclusive.lock
+  if ! flock -n -x 9; then
+    echo "Tracky-Druckmodus ist aktiv. Bitte zuerst in Tracky beenden." >&2
+    exit 1
+  fi
+fi
+if [ "${1:-}" = remove ]; then
+  for link in /etc/systemd/system/multi-user.target.wants/tracky-pressure@*.service; do
+    [ -L "$link" ] || continue
+    systemctl disable "${link##*/}" || exit 1
+  done
+fi
+exit 0

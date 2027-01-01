@@ -1,0 +1,11 @@
+Package: tracky-pressure
+Version: 0.7~test1-1
+Architecture: all
+Section: utils
+Priority: optional
+Maintainer: Tracky contributors <maintainers@example.org>
+Depends: python3, python3-evdev, pkexec, systemd, udev
+Description: Optional experimental Lightning Magic Trackpad 2 USB/Bluetooth pressure adapter
+ Optional explicitly enabled per-user supervisor. No kernel module.
+ A session-bound root helper mirrors the selected USB or Bluetooth trackpad and restores
+ its normal click mode on exit. The ordinary app does not require this.
