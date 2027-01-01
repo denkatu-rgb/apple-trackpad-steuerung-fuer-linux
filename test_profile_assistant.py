@@ -58,6 +58,26 @@ class ProfileAssistantTests(unittest.TestCase):
         self.assertEqual(merged["org.mozilla.firefox"],(.65,.75))
         self.assertNotIn("floorp",merged)
         self.assertNotIn("firefox-esr",profiles)
+    def test_consensus_close_references(self):
+        p=next(x for x in plan_groups(self.entries,{"org.mozilla.firefox":(.65,.75),"firefox-esr":(.69,.80)}) if x.group=="gecko")
+        self.assertEqual(p.suggested,(.67,.775))
+        self.assertTrue(p.recommended)
+        self.assertIn("Nicht gemessen",p.reasoning)
+        self.assertEqual([e.ident for e in p.pending],["floorp"])
+    def test_broad_category_single_reference_not_recommended(self):
+        entries=inventory([MetadataOnly("file-one.desktop","File One","FileManager;"),MetadataOnly("file-two.desktop","File Two","FileManager;")])
+        p=plan_groups(entries,{"file-one":(.5,.8)})[0]
+        self.assertEqual(p.suggested,(1.,1.))
+        self.assertFalse(p.recommended)
+    def test_existing_references_not_overwritten_on_full_review(self):
+        current={"org.mozilla.firefox":(.65,.75),"firefox-esr":(.69,.80)}
+        plans=plan_groups(self.entries,current)
+        p=next(x for x in plans if x.group=="gecko")
+        merged,n,kept=merge_selected(current,plans,{"gecko":(*p.suggested,["floorp"])})
+        self.assertEqual((n,kept),(1,0))
+        self.assertEqual(merged["org.mozilla.firefox"],current["org.mozilla.firefox"])
+        self.assertEqual(merged["firefox-esr"],current["firefox-esr"])
+        self.assertEqual(merged["floorp"],(.67,.775))
     def test_conflicting_refs_inherit(self):
         plans=plan_groups(self.entries,{"org.mozilla.firefox":(.5,.8),"firefox-esr":(.9,1.)})
         gecko=next(x for x in plans if x.group=="gecko")

@@ -71,3 +71,21 @@
 - Standardfenster 480 × 440; vier direkt erreichbare Reiter, vertikale Rollfläche nur bei Platzbedarf.
 - Alle bisherigen Regler, Schalter und Sicherungsfunktionen sind erreichbar; Tooltip-Erläuterungen und 300-ms-Schutz prüfen.
 - Scrolltempo auf Standardwerte zurücksetzen. Unterschiedliche Ausgangsgeschwindigkeiten von Anwendungen bleiben möglich.
+
+## 1.0.30 / 0.7 release checks
+- Current app built and exercised with a memory-GSettings private GTK/DBus
+  preview; previews cannot talk to the installed pressure service. Pointer,
+  profile preservation, dynamic controls, backup/Undo, sound and presets passed.
+- Pressure module's 16 Python tests passed: button lifecycle, release hysteresis,
+  limited drag pressure handling, authenticated socket commands, private config,
+  USB/BT selection, rejecting ambiguity and bounded pretransition retries.
+- USB and Bluetooth Lightning tested on one physical system: scroll/pointer,
+  click pressure, silent click, held drag, Bluetooth power-off/on and successful
+  reactivation after a pretransition finger-contact deferral.
+- The combined install menu was tested with mock apt/sudo and no real changes:
+  basis-only plan, declined confirmation, no autostart on new optional pressure
+  installation, deliberate retain step, and secure selection. Package hashes,
+  archive integrity, desktop launcher and script syntax checked.
+- The combined installer has **not** been run end-to-end on another clean
+  machine. Users should use a VM and report issues. Mutter Test7 was built and
+  privately started in a VM, but no complete distribution test suite was run.

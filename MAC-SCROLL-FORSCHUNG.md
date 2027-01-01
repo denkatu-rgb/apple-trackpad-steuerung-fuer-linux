@@ -31,11 +31,11 @@ Stand 29.12.2026. Nur öffentlich dokumentierte Verfahren und eigene Implementie
 
 
 ## 1.0.10 – Praxistest am 29. Dezember
-Markus spürt bei exakt 300 ms ein langsameres Anlaufen, wünscht aber eine längere Kurve. Schema bis 1000 ms, dynamische App-Grenze (alte Schemata weiterhin bis 300 ms), unveränderte Rampenfunktion. Erst 600 ms, dann bei Bedarf 1000 ms testen.
+Der Testnutzer spürt bei exakt 300 ms ein langsameres Anlaufen, wünscht aber eine längere Kurve. Schema bis 1000 ms, dynamische App-Grenze (alte Schemata weiterhin bis 300 ms), unveränderte Rampenfunktion. Erst 600 ms, dann bei Bedarf 1000 ms testen.
 
 
 ## 1.0.11 – längerer Regelbereich
-Markus empfindet 1000 ms deutlich angenehmer, möchte längeres Anlaufen. Bereich 0–3000 ms, Test 1500–2000 ms. Initiale Dämpfung bleibt unverändert (35%).
+Der Testnutzer empfindet 1000 ms deutlich angenehmer, möchte längeres Anlaufen. Bereich 0–3000 ms, Test 1500–2000 ms. Initiale Dämpfung bleibt unverändert (35%).
 
 
 ## 1.0.12 – unabhängiger Momentum-Prototyp
@@ -47,4 +47,4 @@ User bestätigt das Ausrollen 1.0.12 als sehr gut, wünscht mehr Reglerreserve; 
 
 
 ## 1.0.14 – Browser-Randfedern
-Markus bestätigt den separaten Brave-Origin-Test mit --enable-features=ElasticOverscroll --ozone-platform=wayland als fast perfekt. Eigenes Startfeld nutzt Chromium-Funktion, ohne Browserprofil/Standardbrowser zu ersetzen; vollständig schließen erforderlich. Quelle https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/web_tests/VirtualTestSuites . Firefox aktiviert Overscroll ab Version 130 standardmäßig auf Linux: https://bugzilla.mozilla.org/show_bug.cgi?id=1752246 . Die zwei dokumentierten nativen Optionen apz.gtk.kinetic_scroll.enabled und apz.overscroll.enabled werden nur nach ausdrücklichem Speichern im gewählten Firefox-Profil verwaltet; kein Mutter-Ausrollfallback für Firefox. Quelle https://raw.githubusercontent.com/mozilla-firefox/firefox/main/modules/libpref/init/StaticPrefList.yaml .
+Der Testnutzer bestätigt den separaten Brave-Origin-Test mit --enable-features=ElasticOverscroll --ozone-platform=wayland als fast perfekt. Eigenes Startfeld nutzt Chromium-Funktion, ohne Browserprofil/Standardbrowser zu ersetzen; vollständig schließen erforderlich. Quelle https://chromium.googlesource.com/chromium/src/+/refs/heads/main/third_party/blink/web_tests/VirtualTestSuites . Firefox aktiviert Overscroll ab Version 130 standardmäßig auf Linux: https://bugzilla.mozilla.org/show_bug.cgi?id=1752246 . Die zwei dokumentierten nativen Optionen apz.gtk.kinetic_scroll.enabled und apz.overscroll.enabled werden nur nach ausdrücklichem Speichern im gewählten Firefox-Profil verwaltet; kein Mutter-Ausrollfallback für Firefox. Quelle https://raw.githubusercontent.com/mozilla-firefox/firefox/main/modules/libpref/init/StaticPrefList.yaml .

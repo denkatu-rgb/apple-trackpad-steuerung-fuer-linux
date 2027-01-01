@@ -1,0 +1,44 @@
+TRACKY 1.0.30 – Testversion / pre-release
+=========================================
+Für Zorin OS 18.2 (amd64, GNOME Shell 46, Wayland), bisher auf einer
+konkreten Installation und zwei Apple Magic Trackpad-Modellen erprobt.
+Keine allgemeine Linux-Freigabe. Dieses Paket ist ein gemeinsamer Download,
+keine stillschweigende Installation der Zusatzmodule.
+
+1. Den ZIP-Ordner vollständig entpacken.
+2. Tracky-Installieren.desktop als Programm ausführen (ggf. Rechtsklick
+   "Start erlauben"). Alternativ Starten.sh als Programm ausführen oder
+   im entpackten Ordner im Terminal: bash Starten.sh
+3. "Tracky-Basis" ist die Standardauswahl. Diese App ersetzt weder Mutter
+   noch GTK, benötigt kein Druckmodul und hat kein allgemeines Root-Backend.
+4. Optional: "Druckmodul freiwillig testen" (nur Trackpad 2 Lightning,
+   USB oder Bluetooth). Nach Installation in Tracky unter Zeiger auf
+   Druckmodus starten klicken und das Admin-Passwort selbst bestätigen.
+   Teste Klicken, Ziehen, Scrollen und das Loslassen. Halte eine zweite
+   Maus bereit. Bei Erfolg den Installer erneut öffnen und "Druckautomatik
+   behalten" wählen. Danach bleibt sie aktiv und kann in Tracky wieder
+   ausgeschaltet werden. Bei Verbindungsverlust ggf. Trackpad aus/ein.
+   Für vollständige Abschaltung "Druckautomatik ausschalten" wählen.
+5. Optional: "Mutter-Scrollmodul experimentell testen". Nur exakt
+   Original-Mutter 46.2-1ubuntu0.24.04.19+zorin2. Vorher in separater VM
+   testen, vollständiges geprüftes Systemabbild erstellen und Originalpakete
+   offline sichern. Das Skript prüft den Paketstand und fragt ausdrücklich.
+   Ein Fehler kann die grafische Anmeldung verhindern. Nach Installation
+   offene Dateien sichern und selbst neu starten. Funktionen in Tracky
+   ausprobieren; wenn es gefällt, bleiben die Einstellungen gespeichert.
+   Bei Problemen gesicherte Originalpakete oder Systemabbild verwenden.
+   Bei früheren Experimenten zuerst aus der früheren Version zurückrollen.
+   Keine Systemupdates blockieren oder andere Distributionen erzwingen.
+
+Die Skripte und .debs sind auch einzeln lesbar. SHA256SUMS.txt dient zur
+Integritätsprüfung; keine digitale Signatur oder offizielle Zorin-Freigabe.
+Alle Quellpakete sind separat in der GitHub-Veröffentlichung erhältlich.
+Kein automatischer Neustart oder Eingriff in Bluetooth-Kopplung.
+
+ENGLISH
+Extract the zip, run Tracky-Installieren.desktop or bash Starten.sh.
+Base app is the default choice. Optional pressure add-on is manual-first,
+with explicitly retained autostart only after a successful hardware test.
+The exact-version Mutter compositor test requires a VM, verified system
+snapshot, all original packages and a restart. Separate download assets
+and full sources are available on GitHub. Not a general Linux driver.

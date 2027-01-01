@@ -1,13 +1,41 @@
-# Optionales Mutter-Test4-Modul (experimentell)
+# Optionales Mutter-Test7-Modul (experimentell)
 
-**Nicht für produktive Systeme.** Zuerst eine getrennte Testinstallation oder VM verwenden. Ein Fehler im GNOME-Compositor kann die grafische Anmeldung verhindern. Nur für Zorin OS 18.2, amd64, GNOME Shell 46, Wayland und Mutter 46.2-1ubuntu0.24.04.19+zorin2. Auf anderen Paketständen nicht installieren. Keine anderen GNOME-Pakete löschen, Downgrades erzwingen oder Systemupdates dauerhaft sperren.
+**Nur exakt Zorin OS 18.2, amd64, GNOME Shell 46, Wayland und Mutter
+46.2-1ubuntu0.24.04.19+zorin2.** Ein Fehler am Compositor kann den Desktop
+unbenutzbar machen. Zuerst eine getrennte Testinstallation oder VM verwenden.
+Ein frisches, geprüftes Systemabbild und ein offline erreichbarer Rückweg
+mit allen vier Originalpaketen sind Pflicht. Das Installationsskript verweigert
+andere Paketstände; frühere Tracky-Testmodule erst mit ihrem jeweiligen
+Rückweg auf den Originalstand zurücksetzen und neu starten. Keine Systemupdates
+sperren, keine Paketstände erzwingen.
 
-Normale App: Apple-Trackpad-Steuerung-fuer-Linux-1.0.22-Test-Zorin.deb. Keine Mutter-/GTK-Systembibliothek enthalten. Die optionalen Test4-Pakete und der dazugehörige vollständige Debian-Quellstand sind separat in den Release-Downloads erhältlich. Vor Installation ein frisches, geprüftes Systemabbild und einen offline verfügbaren Rückweg mit **allen vier** ursprünglichen Paketen sichern. Wenn das nicht möglich ist, abbrechen.
+Die normale Tracky-App ersetzt Mutter nicht. Das separate Modul ermöglicht
+vertikale/horizontale Faktoren, sanften Anlauf, Programmprofile, optionale
+Trägheit, Mac-ähnliche Zeigerkurve für Magic Trackpad 1 und 2 Lightning (USB/BT)
+und optional dynamisches Finger-Scrollen. Die neue Dynamik ist standardmäßig
+aus; zum ersten Test etwa 40–50 % wählen. Die persönlichen Werte bleiben
+gespeichert. Andere Eingabegeräte und visuelle Randfederung werden dadurch
+nicht zu Apple-Software. Die Zeigerkurve basiert teilweise auf dem MIT-lizenzierten
+Projekt [libtouchpadphysics](https://github.com/linuxtouchpad/libtouchpadphysics);
+Lizenzhinweise befinden sich im zugehörigen vollständigen Quellpaket.
 
-Test4 enthält die bisherigen Scrollfaktoren/Anlaufkurve (bis 6000 ms)/optionale Trägheit, die neue Mac-ähnliche Kurve (standardmäßig aus) nur für Magic Trackpad 1 (05ac:030e) bei adaptivem Zeigermodus. Kein Apple-Code. Der Kurvenkern ist vom MIT-lizenzierten Projekt [libtouchpadphysics](https://github.com/linuxtouchpad/libtouchpadphysics) (Duane Johnson) abgeleitet; die MIT-Lizenznotiz ist im Patch enthalten. Die visuelle Randfederung ist eine Funktion der jeweiligen Anwendung/Bibliothek, nicht dieser Mutter-Patch.
+Die vier .deb-Dateien gehören zusammen. Das Skript sichert die exakt passenden
+Originalpakete aus den konfigurierten APT-Quellen, prüft den Paketplan und verlangt
+eine ausdrückliche Bestätigung der Systemsicherung und Installation. Danach
+selbst neu starten. Fehler: aus der Textkonsole (Strg+Alt+F3) mit dem im
+Home-Ordner gesicherten Rueckweg.sh den Originalstand wiederherstellen, oder
+Systemabbild zurückspielen. Bei späteren Zorin-Updates auf den offiziellen
+aktualisierten Paketstand wechseln, nicht unser altes Testmodul erzwingen.
 
-Die vier experimentellen .deb-Dateien gehören zusammen. Sie sind nicht als allgemeines Systemupdate geeignet. Das beigefügte, bewusst manuell aufzurufende Installationsskript prüft den Paketstand und die Originalpakete; es ersetzt keine Benutzerentscheidung oder Sicherung. Kein automatischer Neustart. Entsprechende Quellarchive enthalten den Original-Mutter-Quelltext und alle Debian-Patches einschließlich Lizenzhinweisen. Ein Entwicklungsbuild wurde in einer isolierten VM erstellt, einzelne Modelle, Schemas und ein isolierter Wayland-Start getestet; kein vollständiger GNOME-Testsuite-Freigabenachweis. Ein Anwender hat die Wirkung auf echter Hardware qualitativ bestätigt.
+Test7 wurde in einer VM gebaut; mathematische Tests, Schemas, Bibliotheksauflösung
+und isolierter Wayland-Start bestanden. Ein Nutzer bestätigte die Wirkung in
+Firefox auf eigener Hardware. Keine vollständige Distributions-Testsuite,
+keine allgemeine Freigabe. Firefox/Brave nutzen eigene native Trägheit, deshalb
+zusätzliches Tracky-Ausrollen für diese Browser ausschalten.
 
-Brave und Firefox haben native Trägheit. Beim nativen Randfedern das zusätzliche Tracky-Ausrollen für den betreffenden Browser deaktivieren, um doppeltes Ausrollen zu vermeiden. In Tracky selbst funktioniert die optionale Federung ohne eine GTK-Systemänderung.
-
-**English:** This is an experimental, exact-version-only compositor module, not a general Linux driver. Test in a VM and keep a verified rollback with all four original packages. The ordinary app does not replace system GTK or Mutter. The optional pointer curve is off by default and limited to Magic Trackpad 1. The full corresponding Debian source is supplied separately. No automatic measurement or general macOS parity is claimed.
+**English:** Exact-version experimental compositor package, off-by-default
+dynamic finger scrolling. Test in a VM, make a verified system snapshot and
+keep all four official original packages available offline. A reboot or new
+session is required; do not install on other package versions. The ordinary
+app and optional pressure helper are independent. Hardware verification is
+limited to one user's setup. No GTK replacement, no universal overscroll.

@@ -2,7 +2,7 @@
 import os,sys,traceback
 assert os.environ.get("GSETTINGS_BACKEND")=="memory"
 sys.path.insert(0,sys.argv[1])
-from app import TrackpadApp
+from app import TrackpadApp,speed_level,speed_range
 from personal_center import MODE,SPEED,STRENGTH,to_position,to_value
 from gi.repository import Gtk,GLib
 app=TrackpadApp()
@@ -20,11 +20,15 @@ def assert_close(a,b):assert abs(a-b)<1e-8,(a,b)
 def verify():
     try:
         pointer=app.page_stack.get_child_by_name("pointer")
+        for w in list(walk(pointer)):
+            if isinstance(w,Gtk.Expander):w.set_expanded(True)
         pad=app.pad
         local=app.appearance
         scroll=app.scroll_settings
-        speed=.88785046728971961
-        strength=.891588785046729
+        assert speed_level(0)=="1" and speed_level(100)=="10" and speed_level(50)=="5,5"
+        assert speed_range(.5,.5,3.)=="1" and speed_range(3.,.5,3.)=="10"
+        speed=.82
+        strength=.73
         pad.set_double("speed",speed)
         has_mac={"mac-pointer-enabled","mac-pointer-strength"}<=app.scroll_keys
         if has_mac:
@@ -41,7 +45,7 @@ def verify():
         assert_close(pad.get_double("speed"),speed)
         assert_close(speed_scale.get_value(),50.)
         if has_mac:
-            strength_scale=scales[1]
+            strength_scale=next(w for w in scales[1:] if w.get_adjustment().get_upper()==100.)
             assert_close(local.get_double(STRENGTH),strength)
             assert_close(scroll.get_double("mac-pointer-strength"),strength)
             assert_close(strength_scale.get_value(),50.)

@@ -50,8 +50,8 @@ def activate(_):
             assert high-low>100,(low,high)
             print("native scroll extent",high,flush=True)
             assert not settings.get_boolean("elastic-enabled")
-            settings.set_boolean("elastic-enabled",True)
             widget.gtk_settings.set_property("gtk-enable-animations",True)
+            assert widget.available(), "legacy disabled flag must not disable Tracky spring"
             before=check("initial bounds")
             before_page=widget.adjust.get_page_size()
             before_upper=widget.adjust.get_upper()
@@ -89,7 +89,7 @@ def activate(_):
             assert widget.on_scroll(surface,0,-14.) is False
             widget.flush_pending()
             widget.gtk_settings.set_property("gtk-enable-animations",False)
-            assert widget.shift==0
+            assert widget.shift==0 and not widget.available()
             widget.gtk_settings.set_property("gtk-enable-animations",True)
             assert widget.on_scroll(surface,0,-14.) is False
             widget.flush_pending()

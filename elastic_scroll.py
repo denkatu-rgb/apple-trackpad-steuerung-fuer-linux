@@ -115,13 +115,12 @@ class ElasticScroll:
         self.outer.add_controller(self.click)
         self.outer.connect("unmap",lambda *_:self.cancel())
         self.adjust.connect("value-changed",self.adjustment_changed)
-        self.settings.connect("changed::elastic-enabled",lambda *_:self.settings_changed())
         self.settings.connect("changed::elastic-edge-px",lambda *_:self.settings_changed())
         self.settings.connect("changed::elastic-return-ms",lambda *_:self.settings_changed())
         self.gtk_settings.connect("notify::gtk-enable-animations",lambda *_:self.settings_changed())
 
     def available(self):
-        return self.settings.get_boolean("elastic-enabled") and self.gtk_settings.get_property("gtk-enable-animations")
+        return bool(self.gtk_settings.get_property("gtk-enable-animations"))
 
     def get_range(self):
         return self.adjust.get_lower(),max(self.adjust.get_lower(),

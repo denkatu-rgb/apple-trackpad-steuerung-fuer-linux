@@ -1,4 +1,4 @@
-Apple Trackpad Steuerung für Linux 1.0.22 (Testversion)
+Apple Trackpad Steuerung für Linux 1.0.30 (Testversion)
 ====================================
 
 Zielplattform ist Zorin mit GNOME Shell 46 und Wayland. Nach Installation
@@ -7,7 +7,9 @@ wird die Erweiterung beim nächsten GNOME-Login aktiviert. Alternativ die App
 Frühere Benutzerkopien werden vor der Umstellung gesichert.
 
 Das Ziehen auf dem Desktop ist experimentell und kann in der App deaktiviert
-werden. Ein globaler Scrollfaktor ist nicht enthalten.
+werden. Optionale systemweite Scrollfaktoren und Zusatztempo für Lightning-Trackpad 2
+benötigen das separate passende Mutter-Testmodul. Das App-Paket ersetzt
+keine Systembibliothek.
 
 Das Entfernen des Pakets entfernt die Systemerweiterung und den Autostart.
 Benutzereinstellungen und frühere Sicherungen bleiben erhalten.
@@ -15,4 +17,8 @@ Benutzereinstellungen und frühere Sicherungen bleiben erhalten.
 Beim Fensterziehen folgt der Zeiger seiner Startposition am Fenster.
 Der Schalter in der App kann dies deaktivieren.
 
-Die integrierte Programmübersicht bietet lokale, ungemessene Vorschläge; vorhandene Profile haben Vorrang. Die Randfederung innerhalb der App ändert keine GTK-Systembibliotheken.
+Der experimentelle Druckmodus für Lightning-Trackpad 2 erfordert das optionale
+Paket tracky-pressure. Das App-Paket aktiviert es nicht automatisch.
+
+Tracky-eigenes Randfedern ist automatisch aktiv, solange GNOME Animationen erlaubt.
+Frühere Federwerte werden weiterverwendet; die früheren Schalterwerte bleiben für den Rückweg gespeichert. Andere Programme unverändert.

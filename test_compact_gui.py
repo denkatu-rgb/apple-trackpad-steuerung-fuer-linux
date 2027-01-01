@@ -30,6 +30,8 @@ def verify():
         print("Fenster",win.get_width(),win.get_height(),flush=True)
         pad=app.pad
         pointer=stack.get_child_by_name("pointer")
+        for w in list(walk(pointer)):
+            if isinstance(w,Gtk.Expander):w.set_expanded(True)
         accel=children(pointer,Gtk.DropDown)[0]
         pointer_scale=children(pointer,Gtk.Scale)[0]
         prev=pad.get_double("speed")
@@ -83,8 +85,8 @@ def verify():
         if has_mac:
             assert snap["mac-pointer-enabled"] is False
             assert snap["mac-pointer-strength"]==1.
-            curve_toggle=children(pointer,Gtk.Switch)[1]
-            curve_slider=children(pointer,Gtk.Scale)[1]
+            curve_toggle=next(w for w in children(pointer,Gtk.Switch) if "Optionales experimentelles Mutter-Modul" in (w.get_tooltip_text() or ""))
+            curve_slider=next(w for w in children(pointer,Gtk.Scale)[1:] if w.get_adjustment().get_upper()==100.)
             curve_toggle.set_active(True)
             curve_slider.set_value(60.)
             assert app.scroll_settings.get_boolean("mac-pointer-enabled")
@@ -116,6 +118,7 @@ def verify():
 
         stack.set_visible_child_name("profiles")
         profiles=stack.get_visible_child()
+        for w in children(profiles,Gtk.Expander):w.set_expanded(True)
         entry=children(profiles,Gtk.Entry)[0]
         slower=button(profiles,"Zu schnell")
         faster=button(profiles,"Zu langsam")

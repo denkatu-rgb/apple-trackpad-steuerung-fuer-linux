@@ -15,10 +15,19 @@ from profile_assistant import ProfileAssistant, InventoryViewer
 from inventory_baseline import InventoryMonitor
 from personal_center import MODE as CENTER_MODE, SPEED as CENTER_SPEED, STRENGTH as CENTER_STRENGTH, KEYS as CENTER_KEYS, to_value, to_position, capture_reference
 from settings_storage import settings_path, load_snapshot, save_snapshot
+import pressure_control
 from scroll_preferences import PAD_CHOICES, PAD_TOGGLES, validate_profiles, add_choice, add_profiles, add_coast_apps, validate_coast_apps
 
 SCHEMA = "org.gnome.shell.extensions.trackpad-window-drag"
 TOUCHPAD = "org.gnome.desktop.peripherals.touchpad"
+
+def speed_level(position):
+    """Human-friendly display only; preserves the exact backend value."""
+    result=1.+9.*max(0.,min(100.,position))/100.
+    return f"{result:.1f}".replace(".",",").removesuffix(",0")
+
+def speed_range(value,low,high):
+    return speed_level(100.*(value-low)/(high-low))
 
 class TrackpadApp(Gtk.Application):
     def __init__(self):
@@ -190,13 +199,15 @@ class TrackpadApp(Gtk.Application):
 
         pointer = page("pointer", "Zeiger")
         native = group(pointer, "Zeigerbewegung · Zorin")
-        self.add_centered_slider(native, "Zeigergeschwindigkeit", "Zeigergeschwindigkeit für Touchpads in GNOME.",
-                                 self.pad,"speed",CENTER_SPEED,-1.,1.,.05,lambda v:f"{v:+.5f}".replace(".",","))
+        self.add_centered_slider(native, "Zeigergeschwindigkeit", "Zeigergeschwindigkeit für Touchpads in GNOME. Anzeige 1–10; interne Werte bleiben unverändert.",
+                                 self.pad,"speed",CENTER_SPEED,-1.,1.,.05,lambda v:speed_range(v,-1.,1.))
+        pointer_more = advanced(pointer, "Erweitert · Beschleunigung und Feinabstimmung")
+        pointer_more_exp = pointer.get_last_child()
         accel_key = "accel-profile"
-        add_choice(Gtk, native, self.pad, accel_key, *PAD_CHOICES[accel_key], writer=self.write_string)
-        note(native, "Adaptiv: langsame Bewegungen präzise, schnelle weiter. Linear: gleichmäßiger Maßstab.")
-        reset_button(native, self.pad, ("speed", "accel-profile"), "Zorin-Standard wiederherstellen")
-        personal=group(pointer,"Persönliche Regler-Mitte")
+        add_choice(Gtk, pointer_more, self.pad, accel_key, *PAD_CHOICES[accel_key], writer=self.write_string)
+        note(pointer_more, "Adaptiv: langsame Bewegungen präzise, schnelle weiter. Linear: gleichmäßiger Maßstab.")
+        reset_button(pointer_more, self.pad, ("speed", "accel-profile"), "Zorin-Standard wiederherstellen")
+        personal=group(pointer_more,"Persönliche Regler-Mitte")
         toggle_row(personal,self.appearance,CENTER_MODE,"Persönliche Mitte verwenden",
                    "Nur die Regleranzeige ändert sich. Die Istwerte in Zorin bleiben gleich.")
         capture=Gtk.Button(label="Aktuelle Werte als Mitte",halign=Gtk.Align.START)
@@ -204,18 +215,174 @@ class TrackpadApp(Gtk.Application):
         personal.append(capture)
         note(personal,"Die aktuellen Zeigerwerte werden zur persönlichen 50%-Marke. Feinere Schritte rund um die Mitte; der volle Bereich bleibt erhalten.")
         reset_button(personal,self.appearance,CENTER_KEYS,"Persönliche Mitte zurücksetzen")
-        note(pointer, "Zorin und Tracky nutzen dieselben Zeigereinstellungen. Änderungen werden in beide Richtungen übernommen.")
+        note(pointer_more, "Zorin und Tracky nutzen dieselben Zeigereinstellungen. Änderungen werden in beide Richtungen übernommen.")
         if {"mac-pointer-enabled", "mac-pointer-strength"} <= self.scroll_keys:
-            mac = group(pointer, "Mac-ähnliche Kurve · Experimentell")
+            mac = group(pointer_more, "Mac-ähnliche Kurve · Experimentell")
             toggle_row(mac, self.scroll_settings, "mac-pointer-enabled", "Mac-ähnliche Zeigerkurve",
                        "Optionales experimentelles Mutter-Modul; linearer Modus hat Vorrang.")
             self.add_centered_slider(mac, "Kurvenstärke", "0 % = normal, 100 % = Mac-ähnlich. Zeiger bleibt im nativen linearen Modus linear.",
                                      self.scroll_settings,"mac-pointer-strength",CENTER_STRENGTH,0.,1.,.05,
-                                     lambda v:f"{v:.3%}".replace(".",","))
+                                     lambda v:f"{v:.0%}")
+            if "mac-pointer-trackpad2-tempo" in self.scroll_keys:
+                extra_key = "mac-pointer-trackpad2-tempo"
+                tempo = self.add_slider(native, "Zusatztempo · Trackpad 2",
+                                        "Nur Lightning-Trackpad 2 mit aktiver Mac-Kurve. Anzeige 1–10; der interne Faktor bleibt 0,5–3×.",
+                                        self.scroll_settings, extra_key, 0.5, 3.0, 0.05,
+                                        lambda v:speed_range(v,.5,3.))
+                def refresh_tempo(*_):
+                    tempo.set_sensitive(self.scroll_settings.get_boolean("mac-pointer-enabled") and
+                                        self.pad.get_string("accel-profile") in ("adaptive", "default"))
+                self.scroll_settings.connect("changed::mac-pointer-enabled", refresh_tempo)
+                self.pad.connect("changed::accel-profile", refresh_tempo)
+                refresh_tempo()
+                reset_button(mac, self.scroll_settings, (extra_key,), "Zusatztempo zurücksetzen")
             note(mac, "Adaptiv oder Systemstandard verwenden. Linear hat Vorrang und deaktiviert die Wirkung der Kurve.")
             reset_button(mac, self.scroll_settings, ("mac-pointer-enabled", "mac-pointer-strength"), "Mac-Kurve zurücksetzen")
         else:
-            note(pointer, "Mac-ähnliche Zeigerkurve benötigt das passende separate Mutter-Modul.")
+            note(pointer_more, "Mac-ähnliche Zeigerkurve benötigt das passende separate Mutter-Modul.")
+        pressure = group(pointer, "Klickdruck · Trackpad 2")
+        if pressure_control.available():
+            choices = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0, homogeneous=True)
+            choices.add_css_class("linked")
+            preset_buttons = {}
+            changing = [False]
+            for label, value in (("Leicht",64),("Mittel",96),("Stark",128)):
+                b=Gtk.ToggleButton(label=label,hexpand=True)
+                if preset_buttons:b.set_group(next(iter(preset_buttons.values())))
+                preset_buttons[value]=b
+                def choose(widget, value=value):
+                    if widget.get_active() and not changing[0]:
+                        self.write_value(self.appearance,"pressure-threshold",GLib.Variant("d",float(value)),"Klickdruck")
+                b.connect("toggled",choose)
+                choices.append(b)
+            pressure.append(choices)
+            sound_supported=pressure_control.sound_available()
+            sound_key="click-feedback"
+            if sound_supported:
+                sound_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=8)
+                sound_row.append(Gtk.Label(label="Klickgeräusch",xalign=0,hexpand=True))
+                sound_choice=Gtk.DropDown.new_from_strings(["Aus","Leise","Normal"])
+                sound_choice.set_selected(self.appearance.get_int(sound_key))
+                sound_row.append(sound_choice)
+                pressure.append(sound_row)
+                def choose_sound(widget,*_):
+                    value=widget.get_selected()
+                    if value in (0,1,2) and self.appearance.get_int(sound_key)!=value:
+                        self.write_value(self.appearance,sound_key,GLib.Variant("i",value),"Klickgeräusch")
+                sound_choice.connect("notify::selected",choose_sound)
+                def sound_changed(*_):
+                    val=self.appearance.get_int(sound_key)
+                    if sound_choice.get_selected()!=val:sound_choice.set_selected(val)
+                    if pressure_control.sound_request(val,automatic=True) is None:
+                        pressure_control.sound_request(val)
+                self.appearance.connect("changed::"+sound_key,sound_changed)
+                sound_choice.set_tooltip_text("Aus unterdrückt nur die haptische Rückmeldung. Klicken und Ziehen funktionieren weiterhin.")
+            pressure_text=note(pressure,"")
+            def update_presets(*_):
+                changing[0]=True
+                v=self.appearance.get_double("pressure-threshold")
+                for n,b in preset_buttons.items():b.set_active(abs(v-n)<.01)
+                pressure_text.set_text("Individuell · %.0f"%v if all(abs(v-n)>=.01 for n in preset_buttons) else "")
+                pressure_text.set_visible(all(abs(v-n)>=.01 for n in preset_buttons))
+                changing[0]=False
+            self.appearance.connect("changed::pressure-threshold",update_presets)
+            def persist_pressure(*_):
+                v=round(self.appearance.get_double("pressure-threshold"))
+                auto=pressure_control.auto_request(f"SET {v}")
+                if auto is None:pressure_control.request(f"SET {v}")
+            self.appearance.connect("changed::pressure-threshold",persist_pressure)
+            update_presets()
+            mode_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=8)
+            mode_row.append(Gtk.Label(label="Automatisch einschalten",xalign=0,hexpand=True))
+            automatic=Gtk.Switch(valign=Gtk.Align.CENTER)
+            mode_row.append(automatic)
+            pressure.append(mode_row)
+            mode_row.set_visible(False)
+            pressure_status=note(pressure,"Druckmodus nicht aktiv.")
+            controls=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=6)
+            pressure_start=Gtk.Button(label="Druckmodus starten",hexpand=True)
+            pressure_stop=Gtk.Button(label="Beenden",sensitive=False)
+            controls.append(pressure_start)
+            controls.append(pressure_stop)
+            pressure.append(controls)
+            details=advanced(pressure,"Fein einstellen")
+            self.add_slider(details,"Klick-Druck","Höhere Werte benötigen mehr Druck.",self.appearance,
+                            "pressure-threshold",48.,136.,1.,lambda v:f"{v:.0f}")
+            note(details,"Lightning-Trackpad 2 über USB oder Bluetooth (Zusatzmodul 0.6). Der bisherige Wert bleibt unverändert, bis du eine Stufe wählst. Bei Sperre, Standby oder Trennen wird der normale Klickmodus wiederhergestellt; bei Bluetooth-Ausfall ggf. Trackpad aus- und einschalten.")
+            self.pressure_process=None
+            self.pressure_error=None
+            def change_auto(widget,*_):
+                if changing[0]:return
+                result=pressure_control.auto_request("ON" if widget.get_active() else "OFF")
+                if result is None:pressure_status.set_text("Automatischer Druckdienst nicht erreichbar.")
+            automatic.connect("notify::active",change_auto)
+            def start_pressure(*_):
+                if self.pressure_process and self.pressure_process.poll() is None:return
+                self.pressure_error=None
+                try:
+                    self.pressure_process=pressure_control.start(round(self.appearance.get_double("pressure-threshold")))
+                    pressure_status.set_text("Start läuft · bitte Finger wegnehmen und Freigabe bestätigen.")
+                    pressure_start.set_sensitive(False)
+                    pressure_stop.set_sensitive(False)
+                except (OSError,ValueError):
+                    self.pressure_error="Start fehlgeschlagen."
+                    pressure_status.set_text(self.pressure_error)
+            def stop_pressure(*_):
+                pressure_control.request("STOP")
+                pressure_stop.set_sensitive(False)
+                pressure_status.set_text("Druckmodus wird beendet.")
+            def refresh_pressure():
+                if not win.get_visible():return False
+                auto=pressure_control.auto_request("STATUS")
+                mode_row.set_visible(auto is not None)
+                controls.set_visible(auto is None)
+                wanted=round(self.appearance.get_double("pressure-threshold"))
+                if auto is not None:
+                    enabled,pending,state,actual=auto
+                    changing[0]=True
+                    automatic.set_active(enabled)
+                    changing[0]=False
+                    if wanted!=pending:pressure_control.auto_request(f"SET {wanted}")
+                    if sound_supported:
+                        sound=pressure_control.sound_request(automatic=True)
+                        if sound and sound[1]!=self.appearance.get_int(sound_key):
+                            pressure_control.sound_request(self.appearance.get_int(sound_key),automatic=True)
+                    wire=pressure_control.transport() if state=="active" else None
+                    active_label="Aktiv · "+({"usb":"USB","bluetooth":"Bluetooth"}.get(wire,"bleibt automatisch eingeschaltet"))
+                    pressure_status.set_text({"active":active_label,"off":"Aus · normaler Klickmodus","waiting":"Wartet auf angeschlossenes Trackpad","starting":"Startet · Finger kurz wegnehmen","error":"Sicherheitsstopp · aus- und wieder einschalten"}[state])
+                    return True
+                status=pressure_control.request("STATUS")
+                if status:
+                    self.pressure_error=None
+                    actual,pending,seconds=status
+                    if wanted!=pending:pressure_control.request(f"SET {wanted}")
+                    if sound_supported:
+                        sound=pressure_control.sound_request()
+                        if sound and sound[1]!=self.appearance.get_int(sound_key):pressure_control.sound_request(self.appearance.get_int(sound_key))
+                    pressure_status.set_text("Aktiv · manuell")
+                    pressure_start.set_sensitive(False)
+                    pressure_stop.set_sensitive(True)
+                elif self.pressure_process and self.pressure_process.poll() is None:
+                    pressure_status.set_text("Start läuft · bitte Finger wegnehmen und Freigabe bestätigen.")
+                    pressure_start.set_sensitive(False)
+                    pressure_stop.set_sensitive(False)
+                else:
+                    failed=bool(self.pressure_process and self.pressure_process.poll()!=0)
+                    if failed and self.pressure_process.stderr:
+                        message=self.pressure_process.stderr.read(512).decode("utf-8","replace").strip()
+                        self.pressure_process.stderr.close()
+                        self.pressure_error="Druckmodus beendet: "+(message.splitlines()[-1][:160] if message else "Start fehlgeschlagen.")
+                        self.pressure_process=None
+                    pressure_status.set_text(self.pressure_error or "Druckmodus nicht aktiv.")
+                    pressure_start.set_sensitive(True)
+                    pressure_stop.set_sensitive(False)
+                return True
+            pressure_start.connect("clicked",start_pressure)
+            pressure_stop.connect("clicked",stop_pressure)
+            GLib.timeout_add(800,refresh_pressure)
+        else:
+            note(pressure, "Die Klick-Druckstärke benötigt das freiwillige Druck-Zusatzmodul. Das übrige Tracky bleibt ohne dieses Modul nutzbar.")
+        pointer.reorder_child_after(pointer_more_exp, pointer.get_last_child())
         test = Gtk.Button(label="Zeiger und Scrollen ausprobieren", halign=Gtk.Align.START)
         test.set_action_name("win.test")
         pointer.append(test)
@@ -225,12 +392,22 @@ class TrackpadApp(Gtk.Application):
         toggle_row(native_scroll, self.pad, "natural-scroll", "Natürliches Scrollen")
         toggle_row(native_scroll, self.pad, "two-finger-scrolling-enabled", "Zwei-Finger-Scrollen")
         if self.scroll_settings:
-            basic = group(scrolling, "Scrolltempo · Experimentell")
+            basic = group(scrolling, "Scrolltempo")
             self.add_slider(basic, "Vertikal", "Systemweiter Faktor mit gepatchtem Mutter 46.2 / Wayland.",
                             self.scroll_settings, "vertical-factor", 0.02, 3.0, 0.01, lambda v: f"{v:.2f}×")
-            self.add_slider(basic, "Horizontal", "Systemweiter Faktor mit gepatchtem Mutter 46.2 / Wayland.",
+            if {"dynamic-scroll-enabled","dynamic-scroll-strength"} <= self.scroll_keys:
+                toggle_row(basic,self.scroll_settings,"dynamic-scroll-enabled","Dynamisches Scrollen",
+                           "Schnelle Fingerbewegungen beschleunigen stärker, langsame bleiben präzise.")
+            more = advanced(scrolling, "Erweitert · Horizontal, Anlauf und Ausrollen")
+            if {"dynamic-scroll-enabled","dynamic-scroll-strength"} <= self.scroll_keys:
+                dynamic=self.add_slider(more,"Dynamik","0 % = bisheriges Verhalten. 100 % = empfohlene Dynamik; bis 200 % für kräftigere schnelle Wischbewegungen.",
+                                        self.scroll_settings,"dynamic-scroll-strength",0.,2.,.05,lambda v:f"{v:.0%}")
+                def refresh_dynamic(*_):
+                    dynamic.set_sensitive(self.scroll_settings.get_boolean("dynamic-scroll-enabled"))
+                self.scroll_settings.connect("changed::dynamic-scroll-enabled",refresh_dynamic)
+                refresh_dynamic()
+            self.add_slider(more, "Horizontal", "Systemweiter Faktor mit gepatchtem Mutter 46.2 / Wayland.",
                             self.scroll_settings, "horizontal-factor", 0.02, 3.0, 0.01, lambda v: f"{v:.2f}×")
-            more = advanced(scrolling, "Expertenmodus · Anlauf und Ausrollen")
             if "start-ramp-ms" in self.scroll_keys:
                 self.add_slider(more, "Sanfter Anlauf", "0 ms = direkt. Längere Werte lassen die Bewegung sanfter auf die volle Geschwindigkeit anwachsen. Keine künstliche Wartezeit.",
                                 self.scroll_settings, "start-ramp-ms", 0.0, self.ramp_max, 10.0, lambda v: f"{v:.0f} ms")
@@ -244,20 +421,10 @@ class TrackpadApp(Gtk.Application):
                 note(more, "Ausrollen ist standardmäßig aus. Testprogramme unter Profile wählen.")
             note(more, "Programme können trotz gleichem Faktor unterschiedlich schnell scrollen.")
             reset_button(more, self.scroll_settings,
-                         tuple(key for key in ("vertical-factor", "horizontal-factor", "start-ramp-ms", "coast-tau-ms", "coast-strength", "coast-apps") if key in self.scroll_keys),
+                         tuple(key for key in ("vertical-factor", "horizontal-factor", "start-ramp-ms", "coast-tau-ms", "coast-strength", "coast-apps", "dynamic-scroll-enabled", "dynamic-scroll-strength") if key in self.scroll_keys),
                          "Scrolltempo zurücksetzen")
         else:
             note(scrolling, "Systemweites Scrolltempo setzt das separate experimentelle Mutter-Modul voraus. Die App verändert keine Systembibliotheken.")
-        elastic = group(scrolling, "Randfedern in Tracky")
-        toggle_row(elastic, self.appearance, "elastic-enabled", "Randfedern in der App",
-                   "Optional. Betrifft nur Trackys eigene Listen und Seiten; keine GTK-Systemänderung.")
-        note(elastic, "Nur Touchpad-Oberflächenscrollen. Reduzierte Animationen werden respektiert.")
-        elastic_details = advanced(elastic, "Federung feinjustieren")
-        self.add_slider(elastic_details, "Federweg", "Maximaler visueller Federweg in logischen Pixeln.",
-                        self.appearance, "elastic-edge-px", 20., 160., 1., lambda v: f"{v:.0f} px")
-        self.add_slider(elastic_details, "Rückkehr", "Zeitkonstante der Rückkehr in Millisekunden. Kleiner = schneller.",
-                        self.appearance, "elastic-return-ms", 40., 200., 5., lambda v: f"{v:.0f} ms")
-        reset_button(elastic_details, self.appearance, ("elastic-edge-px", "elastic-return-ms"), "Federung zurücksetzen")
         from zoom_scroll import add_zoom_scroll, add_browser_scroll
         browser = advanced(scrolling, "Browser · Scrolltempo und Randfedern")
         add_browser_scroll(self, browser)
@@ -277,7 +444,7 @@ class TrackpadApp(Gtk.Application):
                    "Experimentell für Zorin Desktop Icons und DING.")
         toggle_row(dragging, self.drag, "follow-window-pointer", "Zeiger beim Fensterziehen mitführen")
         self.add_slider(dragging, "Fenster ziehen", "Drei Finger an Titelleiste, Ecke oder Kante. Höhere Werte beschleunigen Ziehen und Größenänderung.",
-                        self.drag, "drag-speed", 0.5, 3.0, 0.1, lambda v: f"{v:.1f}×")
+                        self.drag, "drag-speed", 0.5, 3.0, 0.1, lambda v:speed_range(v,.5,3.))
         reset_button(dragging, self.drag, ("drag-speed",), "Ziehgeschwindigkeit zurücksetzen")
         swipes = advanced(gestures, "Vier-Finger-Gesten")
         toggle_row(swipes, self.drag, "four-finger-enabled", "Vier-Finger-Swipes")
@@ -288,21 +455,25 @@ class TrackpadApp(Gtk.Application):
 
         profiles = page("profiles", "Profile")
         if "app-factors" in self.scroll_keys:
-            assistant = group(profiles, "Grundeinstellung · Vorschlagsassistent")
-            toggle_row(assistant,self.appearance,"profile-assistant-enabled","Gruppen-Vorschlagsassistent",
+            assistant = group(profiles, "Automatischer Profilabgleich")
+            toggle_row(assistant,self.appearance,"profile-assistant-enabled","Neue Programme erkennen",
                        "Aktiviert nur die ungemessenen Vorschläge. Aus schaltet keine bereits übernommenen Profile ab.")
-            note(assistant,"Erste Inventur erfassen und merken (auch ohne Profile). Danach nur neue Programme prüfen. Das kann kurz dauern. Keine Messung.")
-            note(assistant,"Aus: keine neue Suche. Schon übernommene und manuelle Profile bleiben erhalten.")
+            note(assistant,"Ähnliche Programme erhalten passende Vorschläge. Vorhandene Profile bleiben unangetastet.")
             self.profile_assistant_button = Gtk.Button(label="Programme erfassen und Vorschläge prüfen",halign=Gtk.Align.START)
             self.profile_assistant_button.connect("clicked",self.open_profile_assistant)
             assistant.append(self.profile_assistant_button)
+            review_all=Gtk.Button(label="Programme erneut abgleichen",halign=Gtk.Align.START)
+            review_all.connect("clicked",lambda *_:self.open_profile_assistant(review_all=True))
+            review_all.set_sensitive(self.appearance.get_boolean("profile-assistant-enabled"))
+            self.appearance.connect("changed::profile-assistant-enabled",lambda *_:review_all.set_sensitive(self.appearance.get_boolean("profile-assistant-enabled")))
+            assistant.append(review_all)
             self.inventory_view_button=Gtk.Button(label="Alle erfassten Programme ansehen",halign=Gtk.Align.START)
             self.inventory_view_button.connect("clicked",self.open_inventory_view)
             assistant.append(self.inventory_view_button)
             self.inventory_status=note(assistant,"Noch keine Inventur.")
             self.inventory_monitor=InventoryMonitor(Gio,GLib,self.appearance,self.inventory_status,self.profile_assistant_button)
             win.connect("close-request",lambda *_:(self.inventory_monitor.close(),False)[1])
-            add_profiles(Gtk, Gio, GLib, group(profiles, "Scrolltempo pro Programm"), self.scroll_settings, note, self.drag, writer=self.write_value)
+            add_profiles(Gtk, Gio, GLib, advanced(profiles, "Erweitert · Scrolltempo pro Programm"), self.scroll_settings, note, self.drag, writer=self.write_value)
         else:
             note(profiles, "Automatische Programmprofile benötigen das neue experimentelle Mutter-Modul. Die normale App bleibt unabhängig davon verwendbar.")
         if {"coast-tau-ms", "coast-strength", "coast-apps"} <= self.scroll_keys:
@@ -352,7 +523,7 @@ class TrackpadApp(Gtk.Application):
         self.file_status = Gtk.Label(xalign=0, wrap=True, selectable=True)
         setup.append(self.file_status)
         note(setup, "Sichern schreibt direkt in die angegebene Datei. Eine bestehende Trackpad-Sicherung wird zusätzlich archiviert.")
-        note(setup, "Tracky / Apple Trackpad Steuerung für Linux 1.0.22 · Testversion")
+        note(setup, "Tracky / Apple Trackpad Steuerung für Linux 1.0.30 · Testversion")
         note(setup, "Reglerschutz: Scrollen nach 0,3 s Verweilen, Klicken und Ziehen sofort.")
         stack.set_visible_child_name("pointer")
         self.page_stack = stack
@@ -398,7 +569,7 @@ class TrackpadApp(Gtk.Application):
         success, message = self.history.undo()
         self.update_history(message)
 
-    def open_profile_assistant(self,*_):
+    def open_profile_assistant(self,*_,review_all=False):
         if not self.appearance.get_boolean("profile-assistant-enabled") or "app-factors" not in self.scroll_keys:
             return
         current=getattr(self,"profile_assistant",None)
@@ -406,7 +577,7 @@ class TrackpadApp(Gtk.Application):
             current.present()
             return
         self.profile_assistant=ProfileAssistant(Gtk,Gio,GLib,self.scroll_settings,self.appearance,
-                                               self.props.active_window,self.write_value)
+                                               self.props.active_window,self.write_value,review_all=review_all)
         self.profile_assistant.present()
         self.profile_assistant.start_scan()
 
@@ -482,6 +653,8 @@ class TrackpadApp(Gtk.Application):
         data[CENTER_SPEED] = self.appearance.get_double(CENTER_SPEED)
         data[CENTER_STRENGTH] = self.appearance.get_double(CENTER_STRENGTH)
         data["profile-assistant-enabled"] = self.appearance.get_boolean("profile-assistant-enabled")
+        data["pressure-threshold"] = self.appearance.get_double("pressure-threshold")
+        data["click-feedback"] = self.appearance.get_int("click-feedback")
         data["elastic-enabled"] = self.appearance.get_boolean("elastic-enabled")
         data["elastic-edge-px"] = self.appearance.get_double("elastic-edge-px")
         data["elastic-return-ms"] = self.appearance.get_double("elastic-return-ms")
@@ -493,6 +666,9 @@ class TrackpadApp(Gtk.Application):
             for key in ("vertical-factor", "horizontal-factor", "start-ramp-ms", "coast-tau-ms", "coast-strength"):
                 if key in self.scroll_keys:
                     data[key] = self.scroll_settings.get_double(key)
+            if {"dynamic-scroll-enabled","dynamic-scroll-strength"} <= self.scroll_keys:
+                data["dynamic-scroll-enabled"]=self.scroll_settings.get_boolean("dynamic-scroll-enabled")
+                data["dynamic-scroll-strength"]=self.scroll_settings.get_double("dynamic-scroll-strength")
             if "app-factors" in self.scroll_keys:
                 data["app-factors"] = self.scroll_settings.get_value("app-factors").unpack()
             if "coast-apps" in self.scroll_keys:
@@ -500,6 +676,8 @@ class TrackpadApp(Gtk.Application):
             if {"mac-pointer-enabled", "mac-pointer-strength"} <= self.scroll_keys:
                 data["mac-pointer-enabled"] = self.scroll_settings.get_boolean("mac-pointer-enabled")
                 data["mac-pointer-strength"] = self.scroll_settings.get_double("mac-pointer-strength")
+            if "mac-pointer-trackpad2-tempo" in self.scroll_keys:
+                data["mac-pointer-trackpad2-tempo"] = self.scroll_settings.get_double("mac-pointer-trackpad2-tempo")
         return data
 
     def apply_snapshot(self, data):
@@ -518,12 +696,15 @@ class TrackpadApp(Gtk.Application):
         for key in PAD_TOGGLES:
             if key in data and type(data[key]) is not bool:
                 raise ValueError("Ungültiger Wert für " + key)
-        ranges = {"vertical-factor": (0.02,3.0), "horizontal-factor": (0.02,3.0), "start-ramp-ms": (0.0,self.ramp_max), "coast-tau-ms": (0.0,1000.0), "coast-strength": (0.0,3.0), "mac-pointer-strength": (0.0,1.0)}
+        ranges = {"vertical-factor": (0.02,3.0), "horizontal-factor": (0.02,3.0), "start-ramp-ms": (0.0,self.ramp_max), "coast-tau-ms": (0.0,1000.0), "coast-strength": (0.0,3.0), "mac-pointer-strength": (0.0,1.0), "mac-pointer-trackpad2-tempo": (0.5,3.0), "dynamic-scroll-strength": (0.,2.)}
         if {"mac-pointer-enabled", "mac-pointer-strength"}.intersection(data):
             if not {"mac-pointer-enabled", "mac-pointer-strength"} <= self.scroll_keys:
                 raise ValueError("Diese Sicherung benötigt das zusätzliche Mac-Zeigermodul.")
             if "mac-pointer-enabled" in data and type(data["mac-pointer-enabled"]) is not bool:
                 raise ValueError("Ungültiger Mac-Zeigerschalter.")
+        if "dynamic-scroll-enabled" in data:
+            if "dynamic-scroll-enabled" not in self.scroll_keys or type(data["dynamic-scroll-enabled"]) is not bool:
+                raise ValueError("Ungültiger Dynamik-Schalter oder fehlendes Scrollmodul.")
         scroll_keys = [key for key in ranges if key in data]
         if any(key not in self.scroll_keys for key in scroll_keys):
             raise ValueError("Diese Sicherung benötigt das passende experimentelle Scrollmodul.")
@@ -558,11 +739,14 @@ class TrackpadApp(Gtk.Application):
         for key in ("profile-assistant-enabled","elastic-enabled",CENTER_MODE):
             if key in data and type(data[key]) is not bool:
                 raise ValueError("Ungültiger Tracky-Schalter: "+key)
-        for key, low, high in (("elastic-edge-px",20.,160.),("elastic-return-ms",40.,200.),(CENTER_SPEED,-1.,1.),(CENTER_STRENGTH,0.,1.)):
+        for key, low, high in (("elastic-edge-px",20.,160.),("elastic-return-ms",40.,200.),("pressure-threshold",48.,136.),(CENTER_SPEED,-1.,1.),(CENTER_STRENGTH,0.,1.)):
             if key in data:
                 value=data[key]
                 if type(value) not in (int,float) or not math.isfinite(value) or not low<=value<=high:
                     raise ValueError("Ungültiger Tracky-Reglerwert: "+key)
+        if "click-feedback" in data:
+            if type(data["click-feedback"]) is not int or data["click-feedback"] not in (0,1,2):
+                raise ValueError("Ungültiges Klickgeräusch")
         if "magnifier-factor" in data:
             Gio.Settings.new("org.gnome.desktop.a11y.magnifier").set_double("mag-factor", data["magnifier-factor"])
         if "screen-magnifier-enabled" in data:
@@ -576,6 +760,8 @@ class TrackpadApp(Gtk.Application):
             self.scroll_settings.set_double(key, float(data[key]))
         if "mac-pointer-enabled" in data:
             self.scroll_settings.set_boolean("mac-pointer-enabled", data["mac-pointer-enabled"])
+        if "dynamic-scroll-enabled" in data:
+            self.scroll_settings.set_boolean("dynamic-scroll-enabled",data["dynamic-scroll-enabled"])
         if profile_data is not None:
             self.scroll_settings.set_value("app-factors", GLib.Variant("a{s(dd)}", profile_data))
         if coast_data is not None:
@@ -593,21 +779,22 @@ class TrackpadApp(Gtk.Application):
         for key in ("profile-assistant-enabled","elastic-enabled",CENTER_MODE):
             if key in data:
                 self.appearance.set_boolean(key,data[key])
-        for key in ("elastic-edge-px","elastic-return-ms",CENTER_SPEED,CENTER_STRENGTH):
+        for key in ("elastic-edge-px","elastic-return-ms","pressure-threshold",CENTER_SPEED,CENTER_STRENGTH):
             if key in data:
                 self.appearance.set_double(key,float(data[key]))
+        if "click-feedback" in data:self.appearance.set_int("click-feedback",data["click-feedback"])
         Gio.Settings.sync()
 
     def history_snapshot(self):
         groups = [
-            (self.appearance, ("profile-assistant-enabled","elastic-enabled","elastic-edge-px","elastic-return-ms",*CENTER_KEYS)),
+            (self.appearance, ("profile-assistant-enabled","elastic-enabled","elastic-edge-px","elastic-return-ms","pressure-threshold","click-feedback",*CENTER_KEYS)),
             (self.pad, ("speed", "natural-scroll", "tap-to-click", "two-finger-scrolling-enabled", *PAD_CHOICES, *PAD_TOGGLES)),
             (self.drag, ("drag-speed", "follow-window-pointer", "four-finger-enabled", "four-finger-threshold", "file-drag-enabled", "desktop-drag-enabled")),
             (Gio.Settings.new("org.gnome.desktop.a11y.applications"), ("screen-magnifier-enabled",)),
             (Gio.Settings.new("org.gnome.desktop.a11y.magnifier"), ("mag-factor",)),
         ]
         if self.scroll_settings:
-            groups.append((self.scroll_settings, tuple(k for k in ("vertical-factor", "horizontal-factor", "start-ramp-ms", "coast-tau-ms", "coast-strength", "app-factors", "coast-apps", "mac-pointer-enabled", "mac-pointer-strength") if k in self.scroll_keys)))
+            groups.append((self.scroll_settings, tuple(k for k in ("vertical-factor", "horizontal-factor", "start-ramp-ms", "coast-tau-ms", "coast-strength", "app-factors", "coast-apps", "mac-pointer-enabled", "mac-pointer-strength", "mac-pointer-trackpad2-tempo", "dynamic-scroll-enabled", "dynamic-scroll-strength") if k in self.scroll_keys)))
         return [(settings, key, self.history._read(settings, key)) for settings, keys in groups for key in keys]
 
     def process_settings_file(self, save):
@@ -668,8 +855,9 @@ class TrackpadApp(Gtk.Application):
     def update_overview(self, *_):
         yes = lambda value: "ein" if value else "aus"
         self.overview.set_text(
-            "Zeiger: " + f'{self.pad.get_double("speed"):+.2f}' +
-            "  ·  Ziehen: " + f'{self.drag.get_double("drag-speed"):.1f}×' +
+            "Zeiger: " + speed_level(to_position(self.pad.get_double("speed"),-1.,1.,
+                                                self.appearance.get_double(CENTER_SPEED),self.appearance.get_boolean(CENTER_MODE))) +
+            "  ·  Ziehen: " + speed_range(self.drag.get_double("drag-speed"),.5,3.) +
             "\nTippen: " + yes(self.pad.get_boolean("tap-to-click")) +
             "  ·  Zwei-Finger-Scrollen: " + yes(self.pad.get_boolean("two-finger-scrolling-enabled")) +
             "\nNatürliches Scrollen: " + yes(self.pad.get_boolean("natural-scroll")) +
@@ -730,21 +918,21 @@ class TrackpadApp(Gtk.Application):
             try:
                 if old_mode[0]!=enabled:
                     scale.clear_marks()
-                    scale.add_mark(0.,Gtk.PositionType.BOTTOM,fmt(low))
-                    scale.add_mark(100.,Gtk.PositionType.BOTTOM,fmt(high))
+                    scale.add_mark(0.,Gtk.PositionType.BOTTOM,"Langsam" if key=="speed" else fmt(low))
+                    scale.add_mark(100.,Gtk.PositionType.BOTTOM,"Schnell" if key=="speed" else fmt(high))
                     if enabled:
                         scale.add_mark(50.,Gtk.PositionType.BOTTOM,"Mitte")
                     scale.get_adjustment().set_step_increment(.5 if enabled else absolute_step*100/(high-low))
                     scale.get_adjustment().set_page_increment(5. if enabled else 10.)
                     old_mode[0]=enabled
                 scale.set_value(to_position(actual,low,high,reference,enabled))
-                value.set_text("Ist "+fmt(actual))
+                value.set_text(speed_level(scale.get_value()) if key=="speed" else fmt(actual))
                 if enabled:
-                    text="Mitte = "+fmt(reference)+" · fein um die Mitte"
-                    if abs(reference-low)<1e-10: text+="; links kein weiterer Wertebereich."
-                    elif abs(reference-high)<1e-10: text+="; rechts kein weiterer Wertebereich."
+                    text=""
+                    if abs(reference-low)<1e-10:text="Links kein weiterer Wertebereich."
+                    elif abs(reference-high)<1e-10:text="Rechts kein weiterer Wertebereich."
                     explanation.set_text(text)
-                    explanation.set_visible(True)
+                    explanation.set_visible(bool(text))
                 else:
                     explanation.set_visible(False)
             finally:

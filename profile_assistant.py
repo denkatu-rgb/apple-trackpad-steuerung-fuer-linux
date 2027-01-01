@@ -6,6 +6,7 @@ Nothing starts or modifies other apps. Only explicit application of selected
 suggestions writes the existing relative profile settings, via the caller.
 """
 from dataclasses import dataclass
+from statistics import median
 from scroll_preferences import app_id, validate_profiles
 from slider_guard import protect_scale
 from elastic_scroll import ElasticScroll
@@ -45,6 +46,7 @@ class GroupPlan:
     suggested: tuple
     reasoning: str
     uncertain: tuple = ()
+    recommended: bool = False
 
 def classify(ident,categories):
     categories = frozenset(x.strip().casefold() for x in categories if isinstance(x,str))
@@ -116,23 +118,30 @@ def plan_groups(entries, profiles, review_ids=None):
         # do not propose an automatic runtime profile for that ambiguous ID.
         uncertain=tuple(entry for entry in reviewed if entry.ident not in profiles and app_id(entry.ident)!=entry.ident)
         pending=tuple(entry for entry in reviewed if entry.ident not in profiles and app_id(entry.ident)==entry.ident)
-        # Reuse an explicitly established user's value, never assume a speed.
-        # If reference profiles disagree appreciably, leave all pending apps
-        # inheriting the global speed until the user chooses a factor.
+        # Existing profile factors are user-approved but are not measurements.
+        # Offer a robust central estimate only for closely aligned references.
+        # Do not silently use heterogeneous categories or divergent factors.
+        suggested=(1.,1.)
+        recommended=False
+        narrow=group in ("gecko","chromium")
         if group in ("other","browser"):
-            suggested=(1.,1.)
             reasoning="Zu unterschiedliche oder unbekannte Programme. Globales Grundtempo; Faktor auf Wunsch wählen."
-        elif existing and all(abs(pair[0]-existing[0][1][0])<1e-6 and abs(pair[1]-existing[0][1][1])<1e-6
-                            for _,pair in existing):
-            suggested=existing[0][1]
-            reasoning="Aus vorhandenen Profilen derselben Gruppe übernommen; nicht gemessen."
-        elif existing:
-            suggested=(1.,1.)
-            reasoning="Vorhandene Profile unterscheiden sich. Globales Grundtempo; Faktor auf Wunsch wählen."
+        elif not existing:
+            reasoning="Noch keine Gruppenreferenz. Globales Grundtempo; keine Messung."
+        elif len(existing)==1 and not narrow:
+            reasoning="Nur ein Profil in einer breiten Gruppe. Globales Grundtempo, bis weitere Referenzen vorliegen."
         else:
-            suggested=(1.,1.)
-            reasoning="Keine Gruppenreferenz vorhanden. Globales Grundtempo, keine Messung."
-        plans.append(GroupPlan(group,existing,pending,suggested,reasoning,uncertain))
+            horizontal=[pair[0] for _,pair in existing]
+            vertical=[pair[1] for _,pair in existing]
+            close=all(max(values)/min(values)<=1.15+1e-9 for values in (horizontal,vertical))
+            if close:
+                suggested=tuple(round(median(values),3) for values in (horizontal,vertical))
+                recommended=narrow and suggested!=(1.,1.)
+                reasoning=(f"Ähnliche vorhandene Profile ({len(existing)}); Mittelwert der mittleren Werte. Nicht gemessen."
+                           if len(existing)>1 else "Vorhandenes Profil derselben Browserfamilie. Nicht gemessen.")
+            else:
+                reasoning="Vorhandene Profile unterscheiden sich. Globales Grundtempo; Referenz bei Bedarf auswählen."
+        plans.append(GroupPlan(group,existing,pending,suggested,reasoning,uncertain,recommended))
     return tuple(plans)
 
 def merge_selected(latest_profiles, plans, choices):
@@ -237,8 +246,9 @@ class InventoryViewer:
 
 class ProfileAssistant:
     """Interactive review sheet; scan builds only proposals until Apply."""
-    def __init__(self,Gtk,Gio,GLib,settings,local,parent,writer,provider=None):
+    def __init__(self,Gtk,Gio,GLib,settings,local,parent,writer,provider=None,review_all=False):
         self.Gtk,self.Gio,self.GLib=Gtk,Gio,GLib
+        self.review_all=review_all
         self.settings,self.local,self.writer=settings,local,writer
         self.provider=provider or Gio.AppInfo.get_all
         self.window=Gtk.Window(title="Automatische Grundeinstellung · Vorschläge",
@@ -248,7 +258,7 @@ class ProfileAssistant:
         for side in ("top","bottom","start","end"):
             getattr(root,"set_margin_"+side)(12)
         self.window.set_child(root)
-        note=Gtk.Label(label="Tracky erfasst lokale Programmstarter. Nach bestätigter Erstinventur werden nur neue Programme vorgeschlagen. Das kann kurz dauern. Keine Programme starten, keine Fenster messen.",xalign=0,wrap=True)
+        note=Gtk.Label(label="Tracky gleicht neue Programme mit ähnlichen vorhandenen Profilen ab. Die Vorschläge werden erst mit deiner Bestätigung übernommen. Noch keine Messung.",xalign=0,wrap=True)
         root.append(note)
         scan_row=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=8)
         self.scan_button=Gtk.Button(label="Programme jetzt erfassen",hexpand=True)
@@ -327,7 +337,7 @@ class ProfileAssistant:
                 raise ValueError("Profilassistent ist ausgeschaltet.")
             entries=inventory(self.provider())
             self.initial_mode=not self.local.get_boolean(KEY_INITIALIZED)
-            review=entries if self.initial_mode else new_entries(entries,known_ids(self.local))
+            review=entries if self.initial_mode or self.review_all else new_entries(entries,known_ids(self.local))
             self.review_ids=tuple(entry.ident for entry in review)
             current=self.current()
             self.plans=plan_groups(entries,current,self.review_ids)
@@ -342,6 +352,9 @@ class ProfileAssistant:
             if self.initial_mode:
                 self.status.set_text(f"{len(review)} Programmstarter erfasst · {n_existing} bestehende Profile erkannt. Keine Fenster gemessen. Erstinventur merken, auch wenn du keine Vorschläge übernimmst.")
                 self.remember.set_label("Erstinventur merken (auch ohne neue Profile)")
+            elif self.review_all:
+                self.status.set_text(f"{len(review)} Programmstarter erneut geprüft · {n_existing} Profile bleiben unverändert. Keine Fenster gemessen.")
+                self.remember.set_label("Geprüfte Programme merken")
             else:
                 self.status.set_text(f"{len(review)} neue Programmstarter erfasst · {n_existing} davon bestehende Profile. Keine Fenster gemessen.")
                 self.remember.set_label("Geprüfte neue Programme merken")
@@ -372,7 +385,7 @@ class ProfileAssistant:
     def build_group(self,plan):
         Gtk=self.Gtk
         title,description=GROUPS[plan.group]
-        header=Gtk.Expander(label=f"{title} · {len(plan.pending)} Vorschläge / {len(plan.existing)} Referenzen",expanded=True)
+        header=Gtk.Expander(label=f"{title} · {len(plan.pending)} Vorschläge / {len(plan.existing)} Referenzen",expanded=False)
         self.rows.append(header)
         box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=6)
         box.set_margin_start(10);box.set_margin_end(6)
@@ -388,11 +401,29 @@ class ProfileAssistant:
         select=Gtk.CheckButton(label="Alle neuen Programme dieser Gruppe auswählen")
         # Only recognized browser families may be preselected; broad
         # toolkit/category references require explicit selection.
-        select.set_active(plan.group in ("gecko","chromium") and plan.suggested!=(1.,1.))
+        select.set_active(plan.recommended)
         box.append(select)
-        horizontal=self.slider(box,"Horizontal",plan.suggested[0])
-        vertical=self.slider(box,"Vertikal",plan.suggested[1])
-        self.note(box,"1,00× übernimmt das globale Grundtempo. Andere Faktoren sind ungemessene Gruppenvorschläge.")
+        options=Gtk.Expander(label="Referenz und Feinabstimmung",expanded=False)
+        details=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=5)
+        options.set_child(details)
+        box.append(options)
+        if plan.existing:
+            names=["Automatischer Vorschlag","Globales Grundtempo"]+[entry.name for entry,_ in plan.existing]
+            reference=Gtk.DropDown.new_from_strings(names)
+            details.append(Gtk.Label(label="Vorhandenes Referenzprofil wählen",xalign=0))
+            details.append(reference)
+        horizontal=self.slider(details,"Horizontal",plan.suggested[0])
+        vertical=self.slider(details,"Vertikal",plan.suggested[1])
+        if plan.existing:
+            def use_reference(widget,*_):
+                index=widget.get_selected()
+                if index==0:pair=plan.suggested
+                elif index==1:pair=(1.,1.)
+                elif 2<=index<len(plan.existing)+2:pair=plan.existing[index-2][1]
+                else:return
+                horizontal.set_value(pair[0]);vertical.set_value(pair[1])
+            reference.connect("notify::selected",use_reference)
+        self.note(details,"1,00× übernimmt das globale Grundtempo. Andere Faktoren sind ungemessene Gruppenvorschläge.")
         list_box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=3)
         box.append(list_box)
         entries={}
@@ -441,7 +472,7 @@ class ProfileAssistant:
             return
         try:
             _,count,kept=merge_selected(self.current(),self.plans,self.choices())
-            self.summary.set_text(("1 neues relatives Profil" if count==1 else f"{count} neue relative Profile")+" vorgeschlagen. Bestehende Werte unverändert.")
+            self.summary.set_text(("1 neues relatives Profil" if count==1 else f"{count} neue relative Profile")+" vorgeschlagen. Details nach Wunsch aufklappen. Bestehende Werte unverändert.")
             self.apply.set_sensitive(count>0 and self.local.get_boolean("profile-assistant-enabled"))
         except (ValueError,TypeError) as error:
             self.summary.set_text(str(error))
