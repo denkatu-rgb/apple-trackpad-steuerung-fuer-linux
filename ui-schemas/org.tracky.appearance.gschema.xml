@@ -41,5 +41,16 @@
       <range min="40.0" max="200.0"/>
       <summary>Visual spring return time constant (milliseconds)</summary>
     </key>
+      <key name="click-feedback" type="i">
+      <range min="0" max="2"/>
+      <default>2</default>
+      <summary>Trackpad 2 click feedback: silent, soft, normal</summary>
+    </key>
+    <key name="pressure-threshold" type="d">
+      <range min="48.0" max="136.0"/>
+      <default>64.0</default>
+      <summary>Optional Lightning Magic Trackpad 2 click threshold</summary>
+      <description>Only while the separate local pressure adapter is explicitly active.</description>
+    </key>
   </schema>
 </schemalist>
