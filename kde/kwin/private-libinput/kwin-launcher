@@ -1,0 +1,21 @@
+#!/bin/bash
+# Tracky private libinput test. Fail closed; never alter system libraries.
+set -u
+base=/opt/tracky/libinput-1.31.3
+lib="$base/libinput.so.10.13.0"
+active=no
+if [[ "$(/usr/bin/dpkg-query -W -f='${Version}' kwin-wayland 2>/dev/null)" == '4:6.8.4-0zneon+24.04+noble+release+build121' ]] &&
+   [[ "$(/usr/bin/dpkg-query -W -f='${Version}' qt6-base 2>/dev/null)" == '6.12.0-0zneon+24.04+noble+release+build173' ]] &&
+   [[ "$(/usr/bin/dpkg-query -W -f='${Version}' libinput10 2>/dev/null)" == '1.31.1-1+24.04+noble+release+build10' ]] &&
+   [[ "$(/usr/bin/readlink -f "$base/libinput.so.10")" == "$lib" ]] &&
+   printf '%s  %s\n' '86c4318375ef84db3211686fc8ef4a35b17f66a5bdead42fab0b9a6d1de05f45' "$lib" | /usr/bin/sha256sum --status -c -; then
+    export LD_LIBRARY_PATH="$base"
+    active=yes
+fi
+printf 'Tracky private libinput: %s\n' "$active"
+if [[ "${1:-}" == '--probe' ]]; then
+    [[ "$active" == yes ]] || exit 1
+    /usr/bin/ldd /usr/bin/kwin_wayland | /usr/bin/grep -F "$base/libinput.so.10"
+    exit $?
+fi
+exec /usr/bin/kwin_wayland_wrapper --xwayland

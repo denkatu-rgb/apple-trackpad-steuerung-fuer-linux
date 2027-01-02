@@ -1,0 +1,10 @@
+{
+  "KPlugin": {
+    "Id": "tracky_kwin_scroll_ramp",
+    "Name": "Tracky – Scrollprofile mit sanftem Anlauf",
+    "Description": "Optional experimental per-window trackpad scroll adjustment",
+    "Category": "Tools",
+    "EnabledByDefault": false,
+    "License": "GPL-2.0-or-later"
+  }
+}

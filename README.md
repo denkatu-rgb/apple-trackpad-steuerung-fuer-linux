@@ -1,5 +1,18 @@
 # Tracky / Apple Trackpad Steuerung für Linux 1.0.30 (Testversion)
 
+## Neue KDE-Ausgabe: Tracky 0.8 (Entwicklungsvorschau, 2. Januar 2027)
+
+Neben Zorin/GNOME gibt es jetzt einen **separaten KDE-Wayland-Prototyp**.
+[Quellcode, Funktionen, reproduzierbare Tests und wichtige Hinweise](kde/README.md).
+Getestet mit Magic Trackpad 2 Lightning unter KDE neon 24.04, KWin 6.8.4.
+Native Drei-Finger-Ziehfunktion, Tipp-Klick und sanfter Scrollausgleich wurden
+gemeinsam praktisch bestätigt. KDE ist derzeit eine Entwicklungsvorschau aus
+Quellcode, keine distributionsübergreifend freigegebene Installationsdatei.
+Die unten beschriebene Zorin-Version bleibt unverändert.
+
+*English:* [Separate KDE Wayland development preview 0.8](kde/README.md),
+including three-finger drag, tap-to-click, scroll calibration and test results.
+
 Inoffizielle GNOME-App für Zorin OS 18.2 (GNOME Shell 46, Wayland).
 Apple Magic Trackpad 1 und 2 Lightning stehen im Mittelpunkt.
 
